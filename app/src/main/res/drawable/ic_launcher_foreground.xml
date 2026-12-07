@@ -1,0 +1,24 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Open speedometer arc matching ChargeFlow aesthetic -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M34.2,73.8 A28,28 0 1,1 73.8,73.8"
+        android:strokeWidth="6.5"
+        android:strokeColor="#9DD49E"
+        android:strokeLineCap="round" />
+    <!-- Subtle inner power arc accent -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M41.3,66.7 A18,18 0 1,1 66.7,66.7"
+        android:strokeWidth="2.0"
+        android:strokeColor="#4492DFB2"
+        android:strokeLineCap="round" />
+    <!-- Centered crisp lightning bolt -->
+    <path
+        android:fillColor="#92DFB2"
+        android:pathData="M56.8,37.5 L44.5,56.0 L52.6,56.0 L50.8,70.5 L63.5,51.2 L55.1,51.2 Z" />
+</vector>

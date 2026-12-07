@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ChargeFlow</string>
+    <string name="notification_listener_label">ChargeFlow AOD &amp; Media</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_details">Details</string>
+    <string name="nav_design">Design</string>
+    <string name="nav_history">History</string>
+    <string name="nav_usage">Usage</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Overflow menu -->
+    <string name="menu_widgets">Widgets</string>
+    <string name="menu_preview_aod">Preview AOD</string>
+    <string name="menu_check_updates">Check for updates</string>
+    <string name="menu_export_csv">Export history (CSV)</string>
+    <string name="menu_about">About ChargeFlow</string>
+
+    <!-- Notification channels & alerts -->
+    <string name="notif_channel_monitoring">Battery Monitoring</string>
+    <string name="notif_channel_monitoring_desc">Live battery telemetry and background session recording</string>
+    <string name="notif_channel_alerts">Battery Alerts</string>
+    <string name="notif_channel_alerts_desc">Charging limit, low battery, and high temperature alarms</string>
+    <string name="action_stop_alarm">Stop Alarm</string>
+    <string name="alert_charge_limit_title">Battery reached %1$d%%</string>
+    <string name="alert_charge_limit_body">Charging limit alert (%1$d%%). You can unplug your charger.</string>
+    <string name="alert_low_battery_title">Low battery: %1$d%%</string>
+    <string name="alert_low_battery_body">Battery dropped to your %1$d%% threshold.</string>
+    <string name="alert_temp_limit_title">High battery temperature: %1$s</string>
+    <string name="alert_temp_limit_body">Battery reached your %1$s temperature limit.</string>
+
+    <!-- Battery status -->
+    <string name="status_charging">Charging</string>
+    <string name="status_charged">Charged</string>
+    <string name="status_full">Full</string>
+    <string name="status_discharging">Discharging</string>
+    <string name="status_not_charging">Not Charging</string>
+    <string name="status_unknown">Unknown</string>
+    <string name="plugged_none">Not Plugged</string>
+    <string name="plugged_ac">AC Charger</string>
+    <string name="plugged_usb">USB</string>
+    <string name="plugged_wireless">Wireless</string>
+    <string name="plugged_dock">Dock</string>
+
+    <!-- Details tab -->
+    <string name="monitoring_active">Monitoring Active</string>
+    <string name="monitoring_paused">Monitoring Paused</string>
+    <string name="monitoring_subtitle">Powers charging stats, battery health, and Always On Display</string>
+    <string name="turn_off">Turn off</string>
+    <string name="turn_on">Turn on</string>
+    <string name="label_voltage">VOLTAGE</string>
+    <string name="label_current">CURRENT</string>
+    <string name="label_wattage">WATTAGE</string>
+    <string name="label_temperature">TEMPERATURE</string>
+    <string name="label_health">HEALTH</string>
+    <string name="label_plugged">PLUGGED</string>
+    <string name="label_max_capacity">MAX CAPACITY</string>
+    <string name="label_charge_status">CHARGE STATUS</string>
+    <string name="estimated_battery_life">Estimated Battery Life</string>
+    <string name="estimated_time_to_full">Estimated Time to Full</string>
+    <string name="battery_health">Battery Health</string>
+    <string name="health_measured_sub">Measured from your charging current</string>
+    <string name="health_calibrating_sub">Charge at least +15% in one session to measure capacity</string>
+    <string name="health_needs_design">Tap to set rated design capacity</string>
+    <string name="health_excellent">Excellent</string>
+    <string name="health_good">Good</string>
+    <string name="health_fair">Fair</string>
+    <string name="health_degraded">Degraded</string>
+    <string name="health_calibrating">Calibrating</string>
+    <string name="label_estimated">ESTIMATED</string>
+    <string name="label_design">DESIGN</string>
+    <string name="charging_power_by_level">Charging Power by Level</string>
+    <string name="charging_profile">Charging Profile</string>
+    <string name="charging_speed">Charging speed</string>
+    <string name="temperature_word">Temperature</string>
+    <string name="legend_avg">Avg</string>
+    <string name="legend_peak">Peak</string>
+    <string name="battery_care">Battery Care</string>
+    <string name="battery_care_sub">What actually wears a lithium battery down, and what does not.</string>
+    <string name="device_profile">DEVICE PROFILE</string>
+    <string name="manufacturer">MANUFACTURER</string>
+    <string name="board">BOARD</string>
+    <string name="measuring">Measuring…</string>
+    <string name="set_capacity">Set mAh</string>
+    <string name="calculating">Calculating…</string>
+    <string name="more_info">More Info</string>
+
+    <!-- Design tab -->
+    <string name="widgets_button">Widgets</string>
+    <string name="preview_button">Preview</string>
+    <string name="aod_activation">Always On Display Activation</string>
+    <string name="aod_mode_always">Always show when charging</string>
+    <string name="aod_mode_locked">Show when locked and charging</string>
+    <string name="aod_mode_never">Never show</string>
+    <string name="section_style">STYLE</string>
+    <string name="clock_style">Clock Style</string>
+    <string name="speedometer_style">Speedometer Style</string>
+    <string name="battery_details_style">Battery Details Style</string>
+    <string name="speedometer_color">Speedometer Color</string>
+    <string name="speedometer_brightness">Speedometer brightness</string>
+    <string name="speedometer_brightness_sub">Brighten or dim the speedometer color</string>
+    <string name="section_what_appears">WHAT APPEARS ON SCREEN</string>
+    <string name="battery_details_lock">Battery details on lock screen</string>
+    <string name="battery_details_lock_sub">Choose which readings show as the main value</string>
+    <string name="show_watts_title">Show Watts instead of mA</string>
+    <string name="show_watts_sub">Show Current Wattage instead of milli-Amperes</string>
+    <string name="percent_primary_title">Set Percentage as Primary Display</string>
+    <string name="percent_primary_sub">Percentage is featured prominently on the screen.</string>
+    <string name="show_more_info_title">Show More Info Button</string>
+    <string name="show_more_info_sub">Show More Info Button to quickly view all battery information</string>
+    <string name="show_media_title">Show Media Player Controls</string>
+    <string name="show_media_sub">Show controls for currently playing media content</string>
+    <string name="show_aod_notifs_title">Show Notifications on AOD</string>
+    <string name="show_aod_notifs_sub">Display icons for active notifications on the charging screen</string>
+    <string name="torch_title">Torch (tap &amp; hold)</string>
+    <string name="torch_sub">Enable or disable torch option on lock screen</string>
+    <string name="camera_title">Camera (tap &amp; hold)</string>
+    <string name="camera_sub">Enable or disable camera option on lock screen</string>
+    <string name="section_behavior">BEHAVIOR</string>
+    <string name="power_saving_title">Power Saving Mode</string>
+    <string name="dim_after_title">Dim Full Screen After</string>
+    <string name="hide_after_title">Hide Full Screen After</string>
+    <string name="hide_schedule_title">Hide On A Schedule</string>
+    <string name="hide_schedule_sub">Keep the charging screen away during set hours, for example overnight</string>
+    <string name="hide_from">Hide From</string>
+    <string name="hide_until">Hide Until</string>
+    <string name="double_tap_title">Double Tap to Exit</string>
+    <string name="double_tap_sub">Double tap in Full Screen Mode to exit</string>
+    <string name="burn_in_title">Enable OLED Burn-In Protection</string>
+    <string name="burn_in_sub">Periodically shift screen contents to reduce OLED burn-in risk.</string>
+    <string name="section_format">FORMAT</string>
+    <string name="date_formatting">Date formatting</string>
+    <string name="use_24h_title">Use 24-hour time</string>
+    <string name="use_24h_sub">Applies to the clock, history and all timestamps</string>
+    <string name="off_label">Off</string>
+    <string name="never">Never</string>
+
+    <!-- History tab -->
+    <string name="this_week">THIS WEEK</string>
+    <string name="this_month">THIS MONTH</string>
+    <string name="estimated_charge_cycles">ESTIMATED\nCHARGE CYCLES</string>
+    <string name="label_charged">CHARGED</string>
+    <string name="label_plugged_in">PLUGGED IN</string>
+    <string name="label_avg_speed">AVG SPEED</string>
+    <string name="daily_charging">Daily Charging</string>
+    <string name="daily_charging_sub">Battery percent charged per day</string>
+    <string name="sessions_heading">Sessions</string>
+    <string name="discharging_now">DISCHARGING NOW</string>
+    <string name="charging_now">CHARGING NOW</string>
+    <string name="plug_in">Plug in</string>
+    <string name="plug_out">Plug out</string>
+    <string name="lost_label">LOST</string>
+    <string name="gained_label">GAINED</string>
+    <string name="battery_level_label">Battery Level</string>
+    <string name="wattage_label">Wattage</string>
+
+    <!-- Usage tab -->
+    <string name="today_label">TODAY</string>
+    <string name="total_screen_time">TOTAL\nSCREEN TIME</string>
+    <string name="most_used">MOST USED</string>
+    <string name="yesterday">YESTERDAY</string>
+    <string name="daily_avg">DAILY AVG</string>
+    <string name="screen_time">Screen Time</string>
+    <string name="screen_time_sub">Time on screen per day, last 7 days</string>
+    <string name="app_breakdown">App Breakdown</string>
+    <string name="usage_perm_title">Usage Access Required</string>
+    <string name="usage_perm_body">Grant Android Usage Access so ChargeFlow can display real 7-day screen time and per-app battery breakdown.</string>
+    <string name="grant_access">Grant Usage Access</string>
+
+    <!-- Settings tab -->
+    <string name="settings_updates">Updates</string>
+    <string name="check_for_updates">Check for Updates</string>
+    <string name="auto_check_updates">Auto-check on launch</string>
+    <string name="auto_check_updates_sub">Checks GitHub Releases at most once every 12 hours</string>
+    <string name="settings_general">General</string>
+    <string name="theme_title">Theme</string>
+    <string name="theme_system">Follow system (recommended)</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+    <string name="app_language">App Language</string>
+    <string name="settings_units">Units</string>
+    <string name="temp_unit_title">Temperature Unit</string>
+    <string name="celsius">Celsius</string>
+    <string name="fahrenheit">Fahrenheit</string>
+    <string name="dual_cell_title">Dual Cell Battery Mode</string>
+    <string name="settings_alerts">Alerts</string>
+    <string name="charge_limit_alert">Charging Limit Alert</string>
+    <string name="low_battery_alert">Low Battery Alert</string>
+    <string name="temp_limit_alert">Battery Temperature Limit</string>
+    <string name="no_alert_set">No alert set.</string>
+    <string name="alarm_sound_title">Alarm Sound</string>
+    <string name="alarm_sound_off_sub">Off. Battery limits still show a notification.</string>
+    <string name="alarm_sound_on_sub">On. Plays selected tone (auto-stops after 30s).</string>
+    <string name="alarm_tone_title">Alarm Tone</string>
+    <string name="preview_alarm">Preview Alarm</string>
+    <string name="stop_preview">Stop Preview</string>
+    <string name="notif_format_title">Notification Format</string>
+    <string name="notif_format_sub">Select notification formats to display in the notification.</string>
+    <string name="show_lock_screen_title">Show on Lock Screen</string>
+    <string name="show_lock_screen_sub">Battery notification is shown on the lock screen. Android must also allow silent notifications there.</string>
+    <string name="hide_show_notifs_title">Hide/Show Notifications</string>
+    <string name="hide_show_notifs_sub">Open app\'s notification settings</string>
+    <string name="settings_system">System &amp; permissions</string>
+    <string name="disable_battery_opt_title">Disable Battery Optimization</string>
+    <string name="disable_battery_opt_sub">Disable battery optimization for ChargeFlow to prevent it from getting killed by system</string>
+    <string name="overlay_perm_title">Display Over Other Apps</string>
+    <string name="usage_access_title">Usage Access</string>
+    <string name="notif_access_title">Notification Access</string>
+    <string name="design_capacity_setting">Design Battery Capacity</string>
+    <string name="clear_history_title">Clear Charge History</string>
+    <string name="clear_history_sub">Permanently delete all recorded charge cycles</string>
+    <string name="granted">Granted</string>
+    <string name="not_granted">Not granted</string>
+    <string name="unrestricted">Unrestricted</string>
+
+    <!-- Widgets -->
+    <string name="widgets_title">Widgets</string>
+    <string name="home_screen_widgets">Home Screen Widgets</string>
+    <string name="home_screen_widgets_sub">Tap any widget to pin it, or add it from your launcher</string>
+    <string name="single_stat_widgets">Single Stat Widgets</string>
+    <string name="single_stat_widgets_sub">Simple widgets showing individual battery metrics</string>
+    <string name="graph_widgets">Graph Widgets</string>
+    <string name="graph_widgets_sub">A live metric with its recent-history graph</string>
+    <string name="widget_footer_hint">Tap a card to pin directly, or long press on your home screen and select Widgets.</string>
+    <string name="widget_battery_quick">Battery Quick</string>
+    <string name="widget_battery_stats">Battery Stats</string>
+    <string name="widget_battery_full">Battery Full</string>
+    <string name="widget_temperature">Temperature</string>
+    <string name="widget_voltage">Voltage</string>
+    <string name="widget_current">Current</string>
+    <string name="widget_power">Power</string>
+    <string name="widget_health">Health</string>
+    <string name="widget_current_graph">Current Graph</string>
+    <string name="widget_power_graph">Power Graph</string>
+    <string name="widget_temp_graph">Temperature Graph</string>
+    <string name="widget_current_voltage">Current &amp; Voltage</string>
+    <string name="widget_wattage_voltage">Wattage &amp; Voltage</string>
+
+    <!-- Common dialog actions -->
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="save">Save</string>
+    <string name="reset">Reset</string>
+    <string name="delete">Delete</string>
+    <string name="close">Close</string>
+    <string name="download_install">Download &amp; Install</string>
+</resources>

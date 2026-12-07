@@ -1,0 +1,34 @@
+# Local reference screenshots & brainstorming docs (never publish)
+/Screenshot_*.png
+/docs/
+
+# Keystores & signing secrets (never publish)
+*.jks
+*.keystore
+*.p12
+keystore.properties
+local.properties
+
+# Gradle & Android build outputs
+.gradle/
+.kotlin/
+build/
+app/build/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.sha256
+/dist/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+.navigation/
+.externalNativeBuild/
+.cxx/

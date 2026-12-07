@@ -1,0 +1,282 @@
+package com.dali951.chargeflow.ui.components.aod
+
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+
+/** Styles 13–23: Tapered dots, spiral vortex, dense dash, vertical capsule, liquid sphere, dashed squircle, heart, horizontal bar, live waveform, dual ring, corner brackets. */
+internal fun DrawScope.drawShapeFamily(
+    index: Int,
+    progress: Float,
+    phase: Float,
+    accent: Color,
+    brush: Brush,
+    linearBrush: Brush,
+    track: Color,
+    isCharging: Boolean,
+) {
+    val p = progress.coerceIn(0f, 1f)
+    val minDim = size.minDimension
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+
+    when (index) {
+        // 13. TAPERED_DOT_RING
+        12 -> {
+            val count = 34
+            val r = minDim * 0.41f
+            val rot = if (isCharging) phase * 360f else 0f
+            for (i in 0 until count) {
+                val frac = i.toFloat() / count
+                val rad = Math.toRadians((-90f + frac * 360f + rot * 0.25f).toDouble())
+                val active = frac <= p
+                val radiusScale = 0.35f + 0.65f * ((1f - (if (active) (p - frac) / p.coerceAtLeast(0.01f) else 1f)).coerceIn(0f, 1f))
+                drawCircle(
+                    color = if (active) accent.copy(alpha = 0.4f + 0.6f * radiusScale) else track,
+                    radius = minDim * (0.008f + 0.015f * radiusScale),
+                    center = Offset(cx + (cos(rad) * r).toFloat(), cy + (sin(rad) * r).toFloat()),
+                )
+            }
+        }
+        // 14. SPIRAL_VORTEX
+        13 -> {
+            val arms = 18
+            val rings = 5
+            val rot = if (isCharging) phase * 360f else 0f
+            for (ring in 0 until rings) {
+                val r = minDim * (0.29f + ring * 0.042f)
+                for (a in 0 until arms) {
+                    val frac = a.toFloat() / arms
+                    val twist = ring * 11f + rot * (if (ring % 2 == 0) 0.4f else -0.25f)
+                    val rad = Math.toRadians((-90f + frac * 360f + twist).toDouble())
+                    val active = frac <= p
+                    drawCircle(
+                        color = if (active) accent.copy(alpha = 0.35f + 0.65f * (1f - ring / rings.toFloat())) else track.copy(alpha = 0.45f),
+                        radius = minDim * (0.014f - ring * 0.0018f),
+                        center = Offset(cx + (cos(rad) * r).toFloat(), cy + (sin(rad) * r).toFloat()),
+                    )
+                }
+            }
+        }
+        // 15. DENSE_DASH_RING
+        14 -> {
+            val count = 48
+            val outerR = minDim * 0.44f
+            val innerR = minDim * 0.35f
+            val activeCount = (count * p).toInt()
+            for (i in 0 until count) {
+                val rad = Math.toRadians((-90f + (360f / count) * i).toDouble())
+                drawLine(
+                    color = if (i < activeCount) accent else track,
+                    start = Offset(cx + (cos(rad) * innerR).toFloat(), cy + (sin(rad) * innerR).toFloat()),
+                    end = Offset(cx + (cos(rad) * outerR).toFloat(), cy + (sin(rad) * outerR).toFloat()),
+                    strokeWidth = minDim * 0.016f,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+        // 16. VERTICAL_CAPSULE (vertical pill battery to left of text)
+        15 -> {
+            val pillW = minDim * 0.21f
+            val pillH = minDim * 0.68f
+            val left = cx - minDim * 0.35f
+            val top = cy - pillH / 2f
+            val corner = pillW / 2f
+            drawRoundRect(
+                color = track,
+                topLeft = Offset(left, top),
+                size = Size(pillW, pillH),
+                cornerRadius = CornerRadius(corner, corner),
+                style = Stroke(width = minDim * 0.024f),
+            )
+            val pad = minDim * 0.032f
+            val innerW = pillW - pad * 2f
+            val innerH = (pillH - pad * 2f) * p
+            if (innerH > 2f) {
+                val innerR = (innerW / 2f).coerceAtMost(innerH / 2f)
+                drawRoundRect(
+                    color = accent,
+                    topLeft = Offset(left + pad, top + pillH - pad - innerH),
+                    size = Size(innerW, innerH),
+                    cornerRadius = CornerRadius(innerR, innerR),
+                )
+            }
+        }
+        // 17. LIQUID_SPHERE
+        16 -> {
+            val r = minDim * 0.41f
+            val circlePath = Path().apply {
+                addOval(Rect(cx - r, cy - r, cx + r, cy + r))
+            }
+            clipPath(circlePath) {
+                val fillTopY = (cy + r) - (2f * r * p)
+                val amp = if (p in 0.03f..0.97f) minDim * 0.038f else 0f
+                val wavePath = Path().apply {
+                    moveTo(cx - r, cy + r + 4f)
+                    lineTo(cx - r, fillTopY)
+                    val steps = 40
+                    for (i in 0..steps) {
+                        val t = i.toFloat() / steps
+                        val x = cx - r + t * 2f * r
+                        val y = fillTopY + sin(t * 2f * PI.toFloat() + phase * 2f * PI.toFloat()) * amp
+                        lineTo(x, y)
+                    }
+                    lineTo(cx + r, cy + r + 4f)
+                    close()
+                }
+                drawPath(wavePath, accent.copy(alpha = 0.28f))
+                val waveBack = Path().apply {
+                    moveTo(cx - r, cy + r + 4f)
+                    lineTo(cx - r, fillTopY)
+                    val steps = 40
+                    for (i in 0..steps) {
+                        val t = i.toFloat() / steps
+                        val x = cx - r + t * 2f * r
+                        val y = fillTopY + cos(t * 2f * PI.toFloat() - phase * 2f * PI.toFloat()) * amp * 0.7f
+                        lineTo(x, y)
+                    }
+                    lineTo(cx + r, cy + r + 4f)
+                    close()
+                }
+                drawPath(waveBack, accent.copy(alpha = 0.16f))
+            }
+            drawCircle(accent, r, Offset(cx, cy), style = Stroke(minDim * 0.026f))
+        }
+        // 18. DASHED_SQUIRCLE
+        17 -> {
+            val box = minDim * 0.76f
+            val corner = minDim * 0.18f
+            val rect = Rect(cx - box / 2f, cy - box / 2f, cx + box / 2f, cy + box / 2f)
+            val fullPath = Path().apply {
+                // Start at top-center clockwise
+                moveTo(cx, rect.top)
+                lineTo(rect.right - corner, rect.top)
+                quadraticTo(rect.right, rect.top, rect.right, rect.top + corner)
+                lineTo(rect.right, rect.bottom - corner)
+                quadraticTo(rect.right, rect.bottom, rect.right - corner, rect.bottom)
+                lineTo(rect.left + corner, rect.bottom)
+                quadraticTo(rect.left, rect.bottom, rect.left, rect.bottom - corner)
+                lineTo(rect.left, rect.top + corner)
+                quadraticTo(rect.left, rect.top, rect.left + corner, rect.top)
+                close()
+            }
+            val dash = minDim * 0.055f
+            val gap = minDim * 0.042f
+            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(dash, gap), 0f)
+            val sw = minDim * 0.032f
+            drawPath(fullPath, track, style = Stroke(sw, cap = StrokeCap.Round, pathEffect = dashEffect))
+            val pm = PathMeasure().apply { setPath(fullPath, false) }
+            val seg = Path()
+            pm.getSegment(0f, pm.length * p, seg, true)
+            drawPath(seg, accent, style = Stroke(sw, cap = StrokeCap.Round, pathEffect = dashEffect))
+        }
+        // 19. HEART_OUTLINE
+        18 -> {
+            val heartPath = Path()
+            val steps = 120
+            val scale = minDim * 0.0245f
+            for (i in 0..steps) {
+                val t = (i.toFloat() / steps) * 2.0 * PI
+                val hx = 16.0 * sin(t).pow(3.0)
+                val hy = -(13.0 * cos(t) - 5.0 * cos(2 * t) - 2.0 * cos(3 * t) - cos(4 * t))
+                val x = cx + (hx * scale).toFloat()
+                val y = cy + (hy * scale).toFloat() - minDim * 0.02f
+                if (i == 0) heartPath.moveTo(x, y) else heartPath.lineTo(x, y)
+            }
+            heartPath.close()
+            val sw = minDim * 0.032f
+            drawPath(heartPath, track, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            val pm = PathMeasure().apply { setPath(heartPath, false) }
+            val active = Path()
+            pm.getSegment(0f, pm.length * p, active, true)
+            drawPath(active, brush, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+        // 20. HORIZONTAL_BAR
+        19 -> {
+            val barW = minDim * 0.82f
+            val barH = minDim * 0.11f
+            val left = cx - barW / 2f
+            val top = cy + minDim * 0.22f
+            val r = barH / 2f
+            drawRoundRect(track, Offset(left, top), Size(barW, barH), CornerRadius(r, r))
+            val fillW = (barW * p).coerceAtLeast(barH * 0.6f)
+            drawRoundRect(linearBrush, Offset(left, top), Size(fillW, barH), CornerRadius(r, r))
+        }
+        // 21. LIVE_WAVEFORM
+        20 -> {
+            val startX = cx - minDim * 0.39f
+            val totalW = minDim * 0.78f
+            val baseY = cy - minDim * 0.18f
+            val steps = 64
+            val fullPath = Path()
+            val activePath = Path()
+            val shift = phase * 2f * PI.toFloat()
+            for (i in 0..steps) {
+                val t = i.toFloat() / steps
+                val x = startX + t * totalW
+                val env = sin(t * PI.toFloat())
+                val y = baseY + (sin(t * 5f * PI.toFloat() - shift) * 0.65f + sin(t * 9f * PI.toFloat() + shift) * 0.35f) * minDim * 0.11f * env
+                if (i == 0) {
+                    fullPath.moveTo(x, y); activePath.moveTo(x, y)
+                } else {
+                    fullPath.lineTo(x, y)
+                    if (t <= p) activePath.lineTo(x, y)
+                }
+            }
+            drawPath(fullPath, track, style = Stroke(minDim * 0.022f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(activePath, accent, style = Stroke(minDim * 0.030f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+        // 22. DUAL_CONCENTRIC_RING
+        21 -> {
+            val outerR = minDim * 0.43f
+            val innerR = minDim * 0.35f
+            drawCircle(track, outerR, Offset(cx, cy), style = Stroke(minDim * 0.014f))
+            drawArc(
+                accent.copy(alpha = 0.45f),
+                -90f + (if (isCharging) phase * 360f else 0f),
+                120f,
+                false,
+                Offset(cx - outerR, cy - outerR),
+                Size(outerR * 2f, outerR * 2f),
+                style = Stroke(minDim * 0.016f, cap = StrokeCap.Round),
+            )
+            val tl = Offset(cx - innerR, cy - innerR)
+            val sz = Size(innerR * 2f, innerR * 2f)
+            drawArc(track, -90f, 360f, false, tl, sz, style = Stroke(minDim * 0.034f))
+            drawArc(brush, -90f, (360f * p).coerceAtLeast(1f), false, tl, sz, style = Stroke(minDim * 0.034f, cap = StrokeCap.Round))
+        }
+        // 23. CORNER_BRACKETS
+        22 -> {
+            val half = minDim * 0.39f
+            val arm = minDim * 0.16f
+            val sw = minDim * 0.030f
+            val corners = listOf(
+                Triple(Offset(cx - half, cy - half), 1f, 1f),
+                Triple(Offset(cx + half, cy - half), -1f, 1f),
+                Triple(Offset(cx + half, cy + half), -1f, -1f),
+                Triple(Offset(cx - half, cy + half), 1f, -1f),
+            )
+            corners.forEachIndexed { idx, (pt, dx, dy) ->
+                val active = p >= (idx + 0.1f) / 4f
+                val c = if (active) accent else track
+                drawLine(c, pt, Offset(pt.x + dx * arm, pt.y), sw, StrokeCap.Square)
+                drawLine(c, pt, Offset(pt.x, pt.y + dy * arm), sw, StrokeCap.Square)
+            }
+        }
+    }
+}
