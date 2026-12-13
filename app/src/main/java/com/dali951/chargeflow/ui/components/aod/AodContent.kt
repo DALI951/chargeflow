@@ -134,7 +134,7 @@ fun AodScreenContent(
     }
 
     val primaryText = if (prefs.percentAsPrimary) {
-        if (isMiniMockup) "${snapshot.level}%" else BatteryFormatters.formatPercentPrecise(snapshot.levelPrecise)
+        BatteryFormatters.formatPercentPrecise(snapshot.levelPrecise)
     } else {
         if (prefs.showWattsInsteadOfMa) BatteryFormatters.formatWattage(abs(snapshot.wattageW), 1, signed = false)
         else "${abs(snapshot.currentMa).roundToInt()} mA"

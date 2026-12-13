@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import com.dali951.chargeflow.data.prefs.SpeedometerStyle
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.pow
@@ -39,16 +40,16 @@ internal fun DrawScope.drawShapeFamily(
         // 13. TAPERED_DOT_RING
         12 -> {
             val count = 34
-            val r = minDim * 0.41f
-            val rot = if (isCharging) phase * 360f else 0f
+            val r = minDim * 0.42f
+            val rot = if (isCharging) SpeedometerLoopMath.rotationDeg(SpeedometerStyle.TAPERED_DOT_RING, phase) else 0f
             for (i in 0 until count) {
                 val frac = i.toFloat() / count
-                val rad = Math.toRadians((-90f + frac * 360f + rot * 0.25f).toDouble())
+                val rad = Math.toRadians((-90f + frac * 360f + rot).toDouble())
                 val active = frac <= p
                 val radiusScale = 0.35f + 0.65f * ((1f - (if (active) (p - frac) / p.coerceAtLeast(0.01f) else 1f)).coerceIn(0f, 1f))
                 drawCircle(
                     color = if (active) accent.copy(alpha = 0.4f + 0.6f * radiusScale) else track,
-                    radius = minDim * (0.008f + 0.015f * radiusScale),
+                    radius = minDim * (0.008f + 0.014f * radiusScale),
                     center = Offset(cx + (cos(rad) * r).toFloat(), cy + (sin(rad) * r).toFloat()),
                 )
             }
@@ -57,17 +58,17 @@ internal fun DrawScope.drawShapeFamily(
         13 -> {
             val arms = 18
             val rings = 5
-            val rot = if (isCharging) phase * 360f else 0f
             for (ring in 0 until rings) {
-                val r = minDim * (0.29f + ring * 0.042f)
+                val r = minDim * (0.33f + ring * 0.032f)
+                val rot = if (isCharging) SpeedometerLoopMath.rotationDeg(SpeedometerStyle.SPIRAL_VORTEX, phase, layer = ring) else 0f
                 for (a in 0 until arms) {
                     val frac = a.toFloat() / arms
-                    val twist = ring * 11f + rot * (if (ring % 2 == 0) 0.4f else -0.25f)
+                    val twist = ring * 11f + rot
                     val rad = Math.toRadians((-90f + frac * 360f + twist).toDouble())
                     val active = frac <= p
                     drawCircle(
-                        color = if (active) accent.copy(alpha = 0.35f + 0.65f * (1f - ring / rings.toFloat())) else track.copy(alpha = 0.45f),
-                        radius = minDim * (0.014f - ring * 0.0018f),
+                        color = if (active) accent.copy(alpha = 0.35f + 0.65f * (1f - ring / rings.toFloat())) else track.copy(alpha = 0.40f),
+                        radius = minDim * (0.012f - ring * 0.0014f),
                         center = Offset(cx + (cos(rad) * r).toFloat(), cy + (sin(rad) * r).toFloat()),
                     )
                 }
@@ -221,7 +222,7 @@ internal fun DrawScope.drawShapeFamily(
         20 -> {
             val startX = cx - minDim * 0.39f
             val totalW = minDim * 0.78f
-            val baseY = cy - minDim * 0.18f
+            val baseY = cy - minDim * 0.21f
             val steps = 64
             val fullPath = Path()
             val activePath = Path()
@@ -244,11 +245,12 @@ internal fun DrawScope.drawShapeFamily(
         // 22. DUAL_CONCENTRIC_RING
         21 -> {
             val outerR = minDim * 0.43f
-            val innerR = minDim * 0.35f
+            val innerR = minDim * 0.36f
+            val orbitDeg = if (isCharging) SpeedometerLoopMath.rotationDeg(SpeedometerStyle.DUAL_CONCENTRIC_RING, phase) else 0f
             drawCircle(track, outerR, Offset(cx, cy), style = Stroke(minDim * 0.014f))
             drawArc(
                 accent.copy(alpha = 0.45f),
-                -90f + (if (isCharging) phase * 360f else 0f),
+                -90f + orbitDeg,
                 120f,
                 false,
                 Offset(cx - outerR, cy - outerR),

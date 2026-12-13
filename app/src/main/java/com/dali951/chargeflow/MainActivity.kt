@@ -244,8 +244,10 @@ private fun ChargeFlowRoot(app: ChargeFlowApp) {
     LaunchedEffect(isServiceRunning) {
         if (!isServiceRunning) {
             while (true) {
-                app.readCurrentSnapshot()
-                delay(2_000L)
+                withContext(Dispatchers.IO) {
+                    app.readCurrentSnapshot()
+                }
+                delay(1_000L)
             }
         }
     }

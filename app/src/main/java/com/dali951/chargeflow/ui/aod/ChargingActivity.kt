@@ -44,7 +44,9 @@ import com.dali951.chargeflow.data.battery.BatteryFormatters
 import com.dali951.chargeflow.service.BatteryMonitorService
 import com.dali951.chargeflow.service.ChargeFlowNotificationListener
 import com.dali951.chargeflow.ui.components.aod.AodScreenContent
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -102,7 +104,7 @@ class ChargingActivity : ComponentActivity() {
             LaunchedEffect(prefs.powerSavingSeconds, prefs.dimAfterSeconds, prefs.hideAfterSeconds, previewMode) {
                 while (true) {
                     nowMs = System.currentTimeMillis()
-                    if (!app.isServiceRunning.value) {
+                    withContext(Dispatchers.IO) {
                         app.readCurrentSnapshot()
                     }
                     val idleSec = (nowMs - lastInteractionMs) / 1000L
@@ -122,7 +124,7 @@ class ChargingActivity : ComponentActivity() {
                         break
                     }
 
-                    delay(1_000L)
+                    delay(if (isPowerSavingPaused) 2_000L else 500L)
                 }
             }
 

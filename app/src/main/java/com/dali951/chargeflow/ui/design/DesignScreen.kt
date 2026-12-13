@@ -369,8 +369,8 @@ fun DesignScreen(
                         ) {
                             SpeedometerGauge(
                                 style = style,
-                                progress = 0.78f,
-                                primaryText = if (style.ordinal <= 6) "78.5%" else "78%",
+                                progress = 0.7856f,
+                                primaryText = if (style.ordinal <= 6) "78.56%" else "78%",
                                 statusText = "CHARGING",
                                 colorChoice = SpeedometerColor.WHITE,
                                 brightness = 1f,

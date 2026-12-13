@@ -4,12 +4,12 @@ A free, open-source, ad-free native Android battery monitor, pure-black OLED Alw
 
 ## Features
 
-- **Live Battery Telemetry (`Details`)**: Real-time radial battery gauge, voltage, current (auto-normalized for OEM µA/mA quirks and polarity), wattage, temperature, sparklines, interactive full-screen live metric graphs, battery life estimator, and device profile.
+- **Live Battery Telemetry (`Details`)**: Real-time `00.00%` precision radial battery gauge (hybrid live Coulomb integration + hardware fuel-gauge tracking so it never stalls on coarse OEM steps), voltage, current (auto-normalized for OEM µA/mA quirks and high-wattage fast charging), wattage, temperature, sparklines, interactive full-screen live metric graphs, battery life estimator, and device profile.
 - **Coulomb-Counted Battery Health**: Tracks capacity degradation from real charging sessions (estimated vs. rated design mAh with manual override support) plus Android 14+ cycle count support when exposed by hardware.
 - **Charging Analytics**: Unblurred, unlocked **Charging Power by Level** (AC / Wireless / USB 0–100% Avg & Peak wattage bars) and interactive dual-axis **Charging Profile** (speed & temperature curves across 0–100%).
 - **Customizable OLED Charging Screen (`Design` & AOD)**:
   - **12 Clock styles** (bundled offline OFL fonts + LED dot-matrix renderer)
-  - **34 animated Speedometer styles** (arcs, ticks, dots, waves, liquid sphere, analog dial, atom orbits, spirograph, heart, brackets, funnel, equalizer, and more)
+  - **34 seamlessly looping animated Speedometer styles** (arcs, ticks, dots, waves, liquid sphere, analog dial, atom orbits, spirograph, heart, brackets, funnel, equalizer, and more — with zero-stutter symmetry-aligned loops and clean uncluttered center readouts)
   - **11 Battery Details layouts** & **10 Color themes** (including dynamic multi-stop gradient) + brightness slider
   - **Live Media Player Controls** & **AOD Notification Icons**
   - **Tap-and-hold Torch & Camera shortcuts**, burn-in pixel shift, power-saving animation pause, dim/hide timers, quiet schedule, double-tap to exit, and responsive two-column **landscape charging stand layout**

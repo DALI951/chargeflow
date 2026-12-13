@@ -14,6 +14,7 @@ class BatteryReader(private val context: Context) {
     private val decimalInterpolator = DecimalPercentInterpolator()
     private var lastChargeCounterUah: Long? = null
 
+    @Synchronized
     fun read(
         dualCellEnabled: Boolean,
         knownCapacityMah: Int?,
@@ -89,6 +90,8 @@ class BatteryReader(private val context: Context) {
             chargeCounterUah = chargeCounterUah,
             capacityMah = knownCapacityMah,
             status = status,
+            currentMa = currentMa,
+            nowMs = System.nanoTime() / 1_000_000L,
         )
 
         val cycleCount = if (Build.VERSION.SDK_INT >= 34) {

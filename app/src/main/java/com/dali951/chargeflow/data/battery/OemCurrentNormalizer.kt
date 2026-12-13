@@ -32,10 +32,12 @@ class OemCurrentNormalizer {
         val maxAbs = maxOf(absNow, absAvg)
 
         // Lock unit scale once we observe an unambiguous magnitude.
-        if (maxAbs >= 10_000L) {
+        // Note: 45W-100W fast charging on mA-reporting Samsung kernels can exceed 10,000 mA,
+        // so only force MICRO_AMPS above 25,000 (or 15,000 before a mA scale has been locked).
+        if (maxAbs >= 25_000L || (detectedScale == UnitScale.UNKNOWN && maxAbs >= 15_000L)) {
             detectedScale = UnitScale.MICRO_AMPS
-        } else if (detectedScale == UnitScale.UNKNOWN && maxAbs in 25L..9_999L) {
-            // While actively charging or discharging with non-zero phone load, 25..9999 uA (0.025..9.99 mA)
+        } else if (detectedScale == UnitScale.UNKNOWN && maxAbs in 25L..14_999L) {
+            // While actively charging or discharging with non-zero phone load, 25..14999 uA (0.025..14.99 mA)
             // is physically unrealistic unless kernel reports mA directly.
             if (status == ChargeStatus.CHARGING || status == ChargeStatus.DISCHARGING) {
                 detectedScale = UnitScale.MILLI_AMPS
@@ -45,7 +47,7 @@ class OemCurrentNormalizer {
         val magnitudeMa = when (detectedScale) {
             UnitScale.MICRO_AMPS -> raw / 1000.0
             UnitScale.MILLI_AMPS -> raw.toDouble()
-            UnitScale.UNKNOWN -> if (absNow >= 10_000L) raw / 1000.0 else raw.toDouble()
+            UnitScale.UNKNOWN -> if (absNow >= 15_000L) raw / 1000.0 else raw.toDouble()
         }
 
         return normalizeSign(magnitudeMa, status, chargeCounterDeltaUah)

@@ -143,7 +143,7 @@ fun DetailsScreen(
         // 1. Hero radial battery arc
         item {
             HeroBatteryArc(
-                level = snapshot.level,
+                levelPrecise = snapshot.levelPrecise,
                 statusText = PermissionHelpers.statusLabel(context, snapshot.status).uppercase(Locale.getDefault()),
                 milliwattsText = BatteryFormatters.formatMilliwatts(snapshot.wattageW),
                 arcColor = accentColor,
@@ -410,18 +410,23 @@ fun DetailsScreen(
 
 @Composable
 private fun HeroBatteryArc(
-    level: Int,
+    levelPrecise: Double,
     statusText: String,
     milliwattsText: String,
     arcColor: Color,
     pillBg: Color,
 ) {
     val colors = MaterialTheme.cfColors
+    val clamped = levelPrecise.coerceIn(0.0, 100.0)
     val animatedSweep by animateFloatAsState(
-        targetValue = (level.coerceIn(0, 100) / 100f) * 260f,
-        animationSpec = tween(600),
+        targetValue = (clamped.toFloat() / 100f) * 260f,
+        animationSpec = tween(450),
         label = "heroArc",
     )
+    val formatted = String.format(Locale.US, "%.2f", clamped)
+    val dotIdx = formatted.indexOf('.')
+    val wholePart = if (dotIdx >= 0) formatted.substring(0, dotIdx) else formatted
+    val fracPart = if (dotIdx >= 0) formatted.substring(dotIdx) else ".00"
 
     Box(
         modifier = Modifier
@@ -457,13 +462,18 @@ private fun HeroBatteryArc(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = buildAnnotatedString {
-                        withStyle(SpanStyle(color = colors.onSurface, fontSize = 46.sp, fontWeight = FontWeight.Bold)) {
-                            append(String.format(Locale.US, "%d", level))
+                        withStyle(SpanStyle(color = colors.onSurface, fontSize = 42.sp, fontWeight = FontWeight.Bold)) {
+                            append(wholePart)
+                        }
+                        withStyle(SpanStyle(color = colors.onSurface.copy(alpha = 0.82f), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)) {
+                            append(fracPart)
                         }
                         withStyle(SpanStyle(color = arcColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)) {
                             append("%")
                         }
                     },
+                    maxLines = 1,
+                    softWrap = false,
                     style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
                 )
                 Spacer(Modifier.height(2.dp))

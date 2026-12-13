@@ -154,7 +154,7 @@ class BatteryMonitorService : LifecycleService() {
             while (isActive) {
                 sampleOnce(null)
                 val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-                val intervalMs = if (pm.isInteractive) 2_000L else 10_000L
+                val intervalMs = if (pm.isInteractive) 1_000L else 10_000L
                 delay(intervalMs)
             }
         }

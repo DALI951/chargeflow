@@ -39,6 +39,19 @@ class OemCurrentNormalizerTest {
     }
 
     @Test
+    fun samsungMilliAmpKernelDoesNotFlipToMicroAmpsDuringSuperFastCharging() {
+        val norm = OemCurrentNormalizer()
+        // First reading establishes mA kernel (typical discharge on Samsung S23 Ultra)
+        assertEquals(-1319.0, norm.normalize(-1319, -1300, ChargeStatus.DISCHARGING), 0.01)
+        assertEquals(OemCurrentNormalizer.UnitScale.MILLI_AMPS, norm.detectedScale)
+
+        // 45W super-fast charge peak at 10,500 mA must stay in mA, NOT become 10.5 mA!
+        val fastCharge = norm.normalize(10_500, 9_800, ChargeStatus.CHARGING)
+        assertEquals(10_500.0, fastCharge, 0.01)
+        assertEquals(OemCurrentNormalizer.UnitScale.MILLI_AMPS, norm.detectedScale)
+    }
+
+    @Test
     fun sentinelIntMinValueFallsBackToAverageOrZero() {
         val norm = OemCurrentNormalizer()
         assertEquals(0.0, norm.normalize(Int.MIN_VALUE, Int.MIN_VALUE, ChargeStatus.DISCHARGING), 0.001)

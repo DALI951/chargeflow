@@ -74,8 +74,8 @@ internal fun DrawScope.drawArcFamily(
                 val rad = Math.toRadians(deg.toDouble())
                 val active = i < activeCount
                 val shimmer = if (isCharging && active) {
-                    val dist = ((i.toFloat() / count) - phase + 1f) % 1f
-                    if (dist < 0.14f) 1f else 0.78f
+                    val waveAngle = ((i.toFloat() / count) - phase) * 2f * PI.toFloat()
+                    0.78f + 0.22f * (0.5f + 0.5f * cos(waveAngle))
                 } else 1f
                 drawLine(
                     color = if (active) accent.copy(alpha = shimmer) else track,
@@ -136,7 +136,11 @@ internal fun DrawScope.drawArcFamily(
             for (i in 0 until count) {
                 val deg = -90f + (360f / count) * i
                 val rad = Math.toRadians(deg.toDouble())
-                val boost = if (isCharging && i == ((phase * count).toInt() % count) && i < activeCount) 1.45f else 1f
+                val boost = if (isCharging && i < activeCount) {
+                    val waveAngle = ((i.toFloat() / count) - phase) * 2f * PI.toFloat()
+                    val crest = (0.5f + 0.5f * cos(waveAngle))
+                    1f + 0.38f * crest * crest * crest
+                } else 1f
                 drawCircle(
                     color = if (i < activeCount) accent else track,
                     radius = dotR * boost,
@@ -174,7 +178,7 @@ internal fun DrawScope.drawArcFamily(
         }
         // 10. TRIPLE_WAVE (3 layered animated sine ribbons above text)
         9 -> {
-            val baseY = cy - minDim * 0.17f
+            val baseY = cy - minDim * 0.21f
             val startX = cx - minDim * 0.38f
             val totalW = minDim * 0.76f
             val activeW = totalW * p
