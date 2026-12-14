@@ -57,6 +57,9 @@ class ChargingActivity : ComponentActivity() {
     private var previewModeState = mutableStateOf(false)
     private val previewMode: Boolean get() = previewModeState.value
     private var torchEnabledState = mutableStateOf(false)
+    private var lastInteractionMsState = mutableLongStateOf(System.currentTimeMillis())
+    private var isPowerSavingPausedState = mutableStateOf(false)
+    private var isDimmedState = mutableStateOf(false)
     private var rearFlashCameraId: String? = null
 
     private val dismissReceiver = object : BroadcastReceiver() {
@@ -93,12 +96,12 @@ class ChargingActivity : ComponentActivity() {
             val mediaState by ChargeFlowNotificationListener.mediaState.collectAsState()
 
             var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-            var lastInteractionMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
             var shiftStep by remember { mutableLongStateOf(0L) }
-            var isDimmed by remember { mutableStateOf(false) }
-            var isPowerSavingPaused by remember { mutableStateOf(false) }
             var burnX by remember { mutableFloatStateOf(0f) }
             var burnY by remember { mutableFloatStateOf(0f) }
+
+            val isDimmed = isDimmedState.value
+            val isPowerSavingPaused = isPowerSavingPausedState.value
 
             // Refresh clock + live battery + inactivity timers (Power Saving, Dim, Hide After)
             LaunchedEffect(prefs.powerSavingSeconds, prefs.dimAfterSeconds, prefs.hideAfterSeconds, previewMode) {
@@ -107,13 +110,15 @@ class ChargingActivity : ComponentActivity() {
                     withContext(Dispatchers.IO) {
                         app.readCurrentSnapshot()
                     }
-                    val idleSec = (nowMs - lastInteractionMs) / 1000L
+                    val idleSec = (nowMs - lastInteractionMsState.longValue) / 1000L
 
-                    isPowerSavingPaused = prefs.powerSavingSeconds > 0 && idleSec >= prefs.powerSavingSeconds
+                    isPowerSavingPausedState.value = !previewMode &&
+                        prefs.powerSavingSeconds > 0 &&
+                        idleSec >= prefs.powerSavingSeconds
 
-                    val shouldDim = prefs.dimAfterSeconds > 0 && idleSec >= prefs.dimAfterSeconds
-                    if (shouldDim != isDimmed) {
-                        isDimmed = shouldDim
+                    val shouldDim = !previewMode && prefs.dimAfterSeconds > 0 && idleSec >= prefs.dimAfterSeconds
+                    if (shouldDim != isDimmedState.value) {
+                        isDimmedState.value = shouldDim
                         applyWindowBrightness(if (shouldDim) 0.04f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
                     }
 
@@ -124,7 +129,7 @@ class ChargingActivity : ComponentActivity() {
                         break
                     }
 
-                    delay(if (isPowerSavingPaused) 2_000L else 500L)
+                    delay(if (isPowerSavingPausedState.value) 2_000L else 500L)
                 }
             }
 
@@ -161,14 +166,7 @@ class ChargingActivity : ComponentActivity() {
                     .background(Color.Black)
                     .pointerInput(prefs.doubleTapToExit) {
                         detectTapGestures(
-                            onTap = {
-                                lastInteractionMs = System.currentTimeMillis()
-                                isPowerSavingPaused = false
-                                if (isDimmed) {
-                                    isDimmed = false
-                                    applyWindowBrightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
-                                }
-                            },
+                            onTap = { wakeInteraction() },
                             onDoubleTap = {
                                 if (prefs.doubleTapToExit || previewMode) {
                                     exitByUser()
@@ -192,15 +190,15 @@ class ChargingActivity : ComponentActivity() {
                     onToggleTorch = { toggleTorch() },
                     onLaunchCamera = { launchCamera() },
                     onMediaPrev = {
-                        lastInteractionMs = System.currentTimeMillis()
+                        wakeInteraction()
                         ChargeFlowNotificationListener.skipPrevious()
                     },
                     onMediaToggle = {
-                        lastInteractionMs = System.currentTimeMillis()
+                        wakeInteraction()
                         ChargeFlowNotificationListener.togglePlayPause()
                     },
                     onMediaNext = {
-                        lastInteractionMs = System.currentTimeMillis()
+                        wakeInteraction()
                         ChargeFlowNotificationListener.skipNext()
                     },
                     modifier = Modifier
@@ -217,6 +215,7 @@ class ChargingActivity : ComponentActivity() {
         val isPrev = intent.getBooleanExtra(EXTRA_PREVIEW_MODE, false)
         previewModeState.value = isPrev
         isCurrentPreview = isPrev
+        wakeInteraction()
     }
 
     override fun onResume() {
@@ -224,7 +223,17 @@ class ChargingActivity : ComponentActivity() {
         isForeground = true
         lastPausedNonFinishingElapsedMs = 0L
         isCurrentPreview = previewMode
+        wakeInteraction()
         hideSystemBars()
+    }
+
+    private fun wakeInteraction() {
+        lastInteractionMsState.longValue = System.currentTimeMillis()
+        isPowerSavingPausedState.value = false
+        if (isDimmedState.value) {
+            isDimmedState.value = false
+            applyWindowBrightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
+        }
     }
 
     override fun onPause() {

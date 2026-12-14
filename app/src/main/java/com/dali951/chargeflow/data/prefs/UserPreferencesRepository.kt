@@ -53,7 +53,7 @@ class UserPreferencesRepository(private val context: Context) {
                 showAodNotifications = p[Keys.SHOW_AOD_NOTIFS] ?: false,
                 showTorchButton = p[Keys.SHOW_TORCH] ?: true,
                 showCameraButton = p[Keys.SHOW_CAMERA] ?: true,
-                powerSavingSeconds = p[Keys.POWER_SAVING_SEC] ?: 30,
+                powerSavingSeconds = p[Keys.POWER_SAVING_SEC] ?: 0,
                 dimAfterSeconds = p[Keys.DIM_AFTER_SEC] ?: 0,
                 hideAfterSeconds = p[Keys.HIDE_AFTER_SEC] ?: 0,
                 hideOnSchedule = p[Keys.HIDE_ON_SCHEDULE] ?: false,

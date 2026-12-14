@@ -1,7 +1,9 @@
 package com.dali951.chargeflow.ui.components.aod
 
 import com.dali951.chargeflow.data.prefs.SpeedometerStyle
+import com.dali951.chargeflow.data.prefs.UserPreferences
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
@@ -22,8 +24,8 @@ class SpeedometerLoopMathTest {
         for (style in SpeedometerStyle.entries) {
             val spec = SpeedometerLoopMath.specFor(style)
             assertTrue("Cycle duration for $style must be positive", spec.cycleDurationMs > 0)
+            assertTrue("Cycle duration for $style should be lively (<= 6000ms)", spec.cycleDurationMs <= 6_000)
 
-            // Primary rotation angle must match at phase=0 and phase=1 modulo its symmetry period
             val a0 = SpeedometerLoopMath.rotationDeg(style, 0f, layer = 0)
             val a1 = SpeedometerLoopMath.rotationDeg(style, 1f, layer = 0)
             assertEquals(
@@ -33,7 +35,6 @@ class SpeedometerLoopMathTest {
                 eps,
             )
 
-            // Secondary/multi-layer rotations must also wrap seamlessly
             for (layer in 0 until spec.layerCount) {
                 val l0 = SpeedometerLoopMath.rotationDeg(style, 0f, layer = layer)
                 val l1 = SpeedometerLoopMath.rotationDeg(style, 1f, layer = layer)
@@ -55,6 +56,81 @@ class SpeedometerLoopMathTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun framePhaseWrapsSmoothlyAcrossCycleBoundaryWithoutStall() {
+        val periodMs = 4_000
+        val periodNs = periodMs.toLong() * 1_000_000L
+        val justBeforeEnd = SpeedometerLoopMath.framePhase(periodNs - 16_000_000L, periodMs)
+        val exactEnd = SpeedometerLoopMath.framePhase(periodNs, periodMs)
+        val justAfterEnd = SpeedometerLoopMath.framePhase(periodNs + 16_000_000L, periodMs)
+
+        assertEquals(0.996f, justBeforeEnd, 0.001f)
+        assertEquals(0.0f, exactEnd, 0.0001f)
+        assertEquals(0.004f, justAfterEnd, 0.001f)
+    }
+
+    @Test
+    fun periodicWaveAndWindowedSweepAreContinuousAtLoopEnds() {
+        for (frac in listOf(0f, 0.25f, 0.5f, 0.73f, 1f)) {
+            assertEquals(
+                SpeedometerLoopMath.periodicWave(frac, 0f),
+                SpeedometerLoopMath.periodicWave(frac, 1f),
+                1e-4f,
+            )
+        }
+        assertEquals(0f, SpeedometerLoopMath.windowedSweepAlpha(0f), 1e-4f)
+        assertEquals(1f, SpeedometerLoopMath.windowedSweepAlpha(0.5f), 1e-4f)
+        assertEquals(0f, SpeedometerLoopMath.windowedSweepAlpha(1f), 1e-4f)
+
+        val pitch = 42f
+        assertEquals(0f, SpeedometerLoopMath.dashOffset(0f, pitch), 1e-4f)
+        assertEquals(-pitch, SpeedometerLoopMath.dashOffset(1f, pitch), 1e-4f)
+    }
+
+    @Test
+    fun shouldAnimateStaysActiveInPreviewMockupAndPluggedStates() {
+        // Preview & mini mockup always animate even when unplugged
+        assertTrue(
+            SpeedometerLoopMath.shouldAnimate(
+                animate = true,
+                isChargingOrPlugged = false,
+                isPreviewOrMockup = true,
+                isThumbnail = false,
+            ),
+        )
+        // Plugged AOD always animates
+        assertTrue(
+            SpeedometerLoopMath.shouldAnimate(
+                animate = true,
+                isChargingOrPlugged = true,
+                isPreviewOrMockup = false,
+                isThumbnail = false,
+            ),
+        )
+        // Explicitly paused or static style picker thumbnail stays paused
+        assertFalse(
+            SpeedometerLoopMath.shouldAnimate(
+                animate = false,
+                isChargingOrPlugged = true,
+                isPreviewOrMockup = false,
+                isThumbnail = false,
+            ),
+        )
+        assertFalse(
+            SpeedometerLoopMath.shouldAnimate(
+                animate = true,
+                isChargingOrPlugged = true,
+                isPreviewOrMockup = true,
+                isThumbnail = true,
+            ),
+        )
+    }
+
+    @Test
+    fun defaultPreferencesNeverStopAodAnimationAfterTimeout() {
+        assertEquals(0, UserPreferences().powerSavingSeconds)
     }
 
     @Test

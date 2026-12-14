@@ -2,11 +2,14 @@ package com.dali951.chargeflow.ui.components.aod
 
 import com.dali951.chargeflow.data.prefs.SpeedometerStyle
 import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Pure, testable loop-continuity math for every animated SpeedometerStyle.
  * Guarantees that phase=1f lands on the exact geometric equivalence class of phase=0f
- * so infinite RepeatMode.Restart animations turn smoothly in an endless loop with zero jump/stutter.
+ * (and C1-smooth derivatives on waves/sweeps) so infinite animations loop seamlessly
+ * without any end-of-cycle stutter or jump.
  */
 object SpeedometerLoopMath {
 
@@ -17,18 +20,43 @@ object SpeedometerLoopMath {
     )
 
     fun specFor(style: SpeedometerStyle): LoopSpec = when (style) {
-        SpeedometerStyle.TAPERED_DOT_RING -> LoopSpec(cycleDurationMs = 9_000, symmetryPeriodDeg = 360f, layerCount = 1)
-        SpeedometerStyle.SPIRAL_VORTEX -> LoopSpec(cycleDurationMs = 10_000, symmetryPeriodDeg = 360f, layerCount = 5)
-        SpeedometerStyle.DUAL_CONCENTRIC_RING -> LoopSpec(cycleDurationMs = 3_600, symmetryPeriodDeg = 360f, layerCount = 1)
-        SpeedometerStyle.ORGANIC_DOUBLE_RING -> LoopSpec(cycleDurationMs = 4_800, symmetryPeriodDeg = 360f, layerCount = 2)
-        SpeedometerStyle.BLOB_WAVE -> LoopSpec(cycleDurationMs = 4_800, symmetryPeriodDeg = 360f, layerCount = 1)
-        SpeedometerStyle.BRAIDED_RING -> LoopSpec(cycleDurationMs = 4_800, symmetryPeriodDeg = 360f, layerCount = 2)
-        SpeedometerStyle.ORBITAL_SWIRL -> LoopSpec(cycleDurationMs = 9_000, symmetryPeriodDeg = 360f, layerCount = 4)
-        SpeedometerStyle.OFFSET_TRIPLE_RINGS -> LoopSpec(cycleDurationMs = 9_000, symmetryPeriodDeg = 360f, layerCount = 3)
-        SpeedometerStyle.ATOM_ORBITS -> LoopSpec(cycleDurationMs = 10_000, symmetryPeriodDeg = 360f, layerCount = 3)
-        SpeedometerStyle.SPIROGRAPH_FLOWER -> LoopSpec(cycleDurationMs = 8_000, symmetryPeriodDeg = 180f, layerCount = 6)
-        else -> LoopSpec(cycleDurationMs = 2_600, symmetryPeriodDeg = 360f, layerCount = 1)
+        SpeedometerStyle.TAPERED_DOT_RING -> LoopSpec(cycleDurationMs = 4_500, symmetryPeriodDeg = 360f, layerCount = 1)
+        SpeedometerStyle.SPIRAL_VORTEX -> LoopSpec(cycleDurationMs = 5_000, symmetryPeriodDeg = 360f, layerCount = 5)
+        SpeedometerStyle.DUAL_CONCENTRIC_RING -> LoopSpec(cycleDurationMs = 3_200, symmetryPeriodDeg = 360f, layerCount = 1)
+        SpeedometerStyle.ORGANIC_DOUBLE_RING -> LoopSpec(cycleDurationMs = 3_000, symmetryPeriodDeg = 360f, layerCount = 2)
+        SpeedometerStyle.BLOB_WAVE -> LoopSpec(cycleDurationMs = 3_000, symmetryPeriodDeg = 360f, layerCount = 1)
+        SpeedometerStyle.BRAIDED_RING -> LoopSpec(cycleDurationMs = 3_000, symmetryPeriodDeg = 360f, layerCount = 2)
+        SpeedometerStyle.ORBITAL_SWIRL -> LoopSpec(cycleDurationMs = 4_500, symmetryPeriodDeg = 360f, layerCount = 4)
+        SpeedometerStyle.OFFSET_TRIPLE_RINGS -> LoopSpec(cycleDurationMs = 4_800, symmetryPeriodDeg = 360f, layerCount = 3)
+        SpeedometerStyle.ATOM_ORBITS -> LoopSpec(cycleDurationMs = 4_500, symmetryPeriodDeg = 360f, layerCount = 3)
+        SpeedometerStyle.SPIROGRAPH_FLOWER -> LoopSpec(cycleDurationMs = 4_800, symmetryPeriodDeg = 180f, layerCount = 6)
+        SpeedometerStyle.DASHED_SQUIRCLE -> LoopSpec(cycleDurationMs = 1_400, symmetryPeriodDeg = 360f, layerCount = 1)
+        else -> LoopSpec(cycleDurationMs = 2_400, symmetryPeriodDeg = 360f, layerCount = 1)
     }
+
+    /**
+     * Converts monotonic frame elapsed nanoseconds into a continuous [0f, 1f) loop phase
+     * with exact modular wrap and zero duplicate end-of-cycle stall frame.
+     */
+    fun framePhase(elapsedNs: Long, periodMs: Int): Float {
+        if (periodMs <= 0) return 0f
+        val periodNs = periodMs.toLong() * 1_000_000L
+        val mod = ((elapsedNs % periodNs) + periodNs) % periodNs
+        return (mod.toDouble() / periodNs.toDouble()).toFloat()
+    }
+
+    /**
+     * Centralized animation activation check:
+     * - Always off for static style-picker thumbnails or when explicitly paused.
+     * - Always on in Design live preview / full-screen AOD preview (even when unplugged).
+     * - Always on during AOD whenever plugged, charging, or full.
+     */
+    fun shouldAnimate(
+        animate: Boolean,
+        isChargingOrPlugged: Boolean,
+        isPreviewOrMockup: Boolean,
+        isThumbnail: Boolean,
+    ): Boolean = animate && !isThumbnail && (isPreviewOrMockup || isChargingOrPlugged)
 
     /**
      * Returns continuous rotation in degrees for [phase] in [0f, 1f], strictly periodic
@@ -61,6 +89,28 @@ object SpeedometerLoopMath {
             else -> phase * twoPi
         }
     }
+
+    /**
+     * Smooth C-infinity traveling cosine wave in [0f, 1f] that is strictly equal at phase=0 and phase=1.
+     */
+    fun periodicWave(positionFrac: Float, phase: Float): Float {
+        val angle = (positionFrac - phase) * 2f * PI.toFloat()
+        return 0.5f + 0.5f * cos(angle)
+    }
+
+    /**
+     * Smooth window envelope in [0f, 1f] that vanishes with zero slope at phase=0 and phase=1
+     * (sin^2(pi * phase)), eliminating any pop/teleport when a glow comet sweeps open arcs or bars.
+     */
+    fun windowedSweepAlpha(phase: Float): Float {
+        val s = sin(phase.coerceIn(0f, 1f) * PI.toFloat())
+        return (s * s).coerceIn(0f, 1f)
+    }
+
+    /**
+     * Exact one-pitch dash offset so marching dash rings end on the exact pixel pattern they started with.
+     */
+    fun dashOffset(phase: Float, pitch: Float): Float = -pitch * phase
 
     /**
      * Styles whose looping geometry passes close to or behind the central percentage readout,

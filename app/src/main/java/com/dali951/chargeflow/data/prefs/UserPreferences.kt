@@ -23,7 +23,7 @@ data class UserPreferences(
     val showCameraButton: Boolean = true,
 
     // Behavior
-    val powerSavingSeconds: Int = 30, // 0 = Never
+    val powerSavingSeconds: Int = 0, // 0 = Never (keep AOD animations running continuously)
     val dimAfterSeconds: Int = 0, // 0 = Never
     val hideAfterSeconds: Int = 0, // 0 = Never
     val hideOnSchedule: Boolean = false,

@@ -275,7 +275,8 @@ fun AodScreenContent(
                             statusText = statusText,
                             colorChoice = prefs.speedometerColor,
                             brightness = prefs.speedometerBrightness,
-                            isCharging = snapshot.isCharging || snapshot.isFull,
+                            isCharging = snapshot.isCharging || snapshot.isFull || snapshot.isPlugged,
+                            isPreviewOrMockup = isPreviewBanner || isMiniMockup,
                             animate = animate,
                             size = 185.dp,
                         )
@@ -364,8 +365,9 @@ fun AodScreenContent(
                     statusText = statusText,
                     colorChoice = prefs.speedometerColor,
                     brightness = prefs.speedometerBrightness,
-                    isCharging = snapshot.isCharging || snapshot.isFull,
-                    showBolt = !isMiniMockup,
+                    isCharging = snapshot.isCharging || snapshot.isFull || snapshot.isPlugged,
+                    isPreviewOrMockup = isPreviewBanner || isMiniMockup,
+                    showBolt = !isMiniMockup && (snapshot.isCharging || snapshot.isFull),
                     animate = animate,
                     size = gaugeSize,
                 )

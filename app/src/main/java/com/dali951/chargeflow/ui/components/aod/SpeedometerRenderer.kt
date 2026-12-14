@@ -1,11 +1,5 @@
 package com.dali951.chargeflow.ui.components.aod
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +13,12 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -36,6 +34,10 @@ import com.dali951.chargeflow.ui.theme.OutfitFamily
 /**
  * Unified animated renderer for all 34 unlocked Speedometer styles, shared across
  * full-screen AOD ChargingActivity, Design live phone mockup, and Design style thumbnails.
+ *
+ * Uses a monotonic VSYNC frame loop ([withFrameNanos]) rather than RepeatMode.Restart transitions
+ * so animations never stutter at the loop boundary, never stall on a duplicate wrap frame, and
+ * never freeze when system "Reduce animations" / Animator duration scale = 0 is active.
  */
 @Composable
 fun SpeedometerGauge(
@@ -46,6 +48,7 @@ fun SpeedometerGauge(
     colorChoice: SpeedometerColor,
     brightness: Float,
     isCharging: Boolean,
+    isPreviewOrMockup: Boolean = false,
     showBolt: Boolean = true,
     animate: Boolean = true,
     size: Dp = 240.dp,
@@ -53,22 +56,26 @@ fun SpeedometerGauge(
     modifier: Modifier = Modifier,
 ) {
     val loopSpec = SpeedometerLoopMath.specFor(style)
-    val phase: Float = if (animate && isCharging) {
-        key(loopSpec.cycleDurationMs) {
-            val transition = rememberInfiniteTransition(label = "speedoPhase")
-            val p by transition.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    tween(loopSpec.cycleDurationMs, easing = LinearEasing),
-                    RepeatMode.Restart,
-                ),
-                label = "phase",
-            )
-            p
+    val shouldAnimate = SpeedometerLoopMath.shouldAnimate(
+        animate = animate,
+        isChargingOrPlugged = isCharging,
+        isPreviewOrMockup = isPreviewOrMockup,
+        isThumbnail = isThumbnail,
+    )
+
+    var phase by remember { mutableFloatStateOf(0.15f) }
+    LaunchedEffect(shouldAnimate, loopSpec.cycleDurationMs) {
+        if (!shouldAnimate) return@LaunchedEffect
+        val periodNs = loopSpec.cycleDurationMs.toLong() * 1_000_000L
+        val phaseOffsetNs = (phase.toDouble() * periodNs.toDouble()).toLong()
+        var startNs = -1L
+        while (true) {
+            withFrameNanos { frameNs ->
+                if (startNs < 0L) startNs = frameNs
+                val elapsedNs = (frameNs - startNs).coerceAtLeast(0L) + phaseOffsetNs
+                phase = SpeedometerLoopMath.framePhase(elapsedNs, loopSpec.cycleDurationMs)
+            }
         }
-    } else {
-        0.15f
     }
 
     val p = progress.coerceIn(0f, 1f)
@@ -111,16 +118,16 @@ fun SpeedometerGauge(
             val linearBrush = SpeedometerPalette.linearBrush(colorChoice, brightness)
             val idx = style.ordinal
             when {
-                idx <= 11 -> drawArcFamily(idx, p, phase, accent, brush, track, isCharging && animate)
-                idx <= 22 -> drawShapeFamily(idx, p, phase, accent, brush, linearBrush, track, isCharging && animate)
-                else -> drawArtFamily(idx, p, phase, accent, brush, track, isCharging && animate)
+                idx <= 11 -> drawArcFamily(idx, p, phase, accent, brush, track, shouldAnimate)
+                idx <= 22 -> drawShapeFamily(idx, p, phase, accent, brush, linearBrush, track, shouldAnimate)
+                else -> drawArtFamily(idx, p, phase, accent, brush, track, shouldAnimate)
             }
             if (needsMask) {
-                val maskRadius = this.size.minDimension * 0.34f
+                val maskRadius = this.size.minDimension * 0.28f
                 drawCircle(
                     brush = Brush.radialGradient(
-                        0.0f to Color.Black.copy(alpha = 0.94f),
-                        0.68f to Color.Black.copy(alpha = 0.86f),
+                        0.0f to Color.Black.copy(alpha = 0.88f),
+                        0.60f to Color.Black.copy(alpha = 0.72f),
                         1.0f to Color.Transparent,
                         center = center,
                         radius = maskRadius,
