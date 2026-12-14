@@ -28,8 +28,8 @@ android {
         applicationId = "com.dali951.chargeflow"
         minSdk = 26
         targetSdk = 35
-        versionCode = (project.findProperty("APP_VERSION_CODE") as String?)?.toIntOrNull() ?: 3
-        versionName = (project.findProperty("APP_VERSION_NAME") as String?) ?: "1.0.1"
+        versionCode = (project.findProperty("APP_VERSION_CODE") as String?)?.toIntOrNull() ?: 5
+        versionName = (project.findProperty("APP_VERSION_NAME") as String?) ?: "1.0.2"
 
         buildConfigField("String", "GITHUB_OWNER", "\"DALI951\"")
         buildConfigField("String", "GITHUB_REPO", "\"chargeflow\"")

@@ -1,23 +1,22 @@
 # HANDOFF.md — ChargeFlow
 
-Last updated: 2026-12-13
+Last updated: 2026-12-14
 
 ## Status
-**v1.0.1 releasing.** Hybrid real-time `00.00%` decimal battery precision, high-current Samsung mA scale fix, seamless looping speedometer animations, and uncluttered center readouts implemented and verified.
+**v1.0.2 releasing.** Continuous, never-stopping, zero-stutter VSYNC speedometer animations across all 33 visual styles + preview/plugged animation fix + default Power Saving pause set to Never (`0s`).
 
 ## Done
-- `DecimalPercentInterpolator` upgraded to hybrid real-time Coulomb integration (`currentMa * dt / capacity`) + fine-grained `CHARGE_COUNTER` filtering (rejects coarse multi-percent OEM jumps, counts down smoothly while discharging).
-- `OemCurrentNormalizer` updated so locked `MILLI_AMPS` kernels do not mis-scale during 45W+ (`> 10,000 mA`) charging.
-- `BatteryReader.read()` synchronized; faster live polling (`500 ms` active AOD, `1 s` interactive service/UI).
-- `SpeedometerLoopMath` added so all 34 speedometer styles loop seamlessly with zero reset jump, plus OLED-black radial center mask on intersecting orbital/vortex styles.
-- Consistent `00.00%` precision across AOD, Design live mockup/thumbnails, and Details hero arc.
-- 44/44 unit tests passing + signed `assembleRelease` green.
+- Replaced `rememberInfiniteTransition` with a monotonic VSYNC `withFrameNanos` modular clock in `SpeedometerRenderer` (zero end-of-loop stall frame, immune to system "Reduce animations" / `MotionDurationScale == 0`).
+- Default `powerSavingSeconds` changed from `30` to `0` (Never) in `UserPreferences` & `UserPreferencesRepository` so AOD animations do not stop after 30 seconds; `ChargingActivity` now resets interaction state on `onResume()` / `onNewIntent()` and never auto-pauses in Preview mode.
+- Enabled live animations in Design mockup, full-screen Preview, and plugged-but-not-charging (`NOT_CHARGING` / Samsung Protect Battery) states via `SpeedometerLoopMath.shouldAnimate`.
+- Animated all 33 visual speedometer styles with mathematically continuous start-equals-end loops (`periodicWave`, `windowedSweepAlpha`, exact symmetry rotations, 1-pitch `dashOffset`, and live liquid surface waves).
+- Kept v1.0.1 hybrid real-time `00.00%` decimal battery precision and high-current Samsung mA scale fix.
 
 ## In progress
-Publishing `v1.0.1` release via GitHub Actions tag workflow.
+Verifying unit tests, signed release build, and GitHub Actions `v1.0.2` release.
 
 ## Next step
-Verify `v1.0.1` GitHub Release has attached `ChargeFlow-v1.0.1.apk` and `.sha256` checksum.
+Verify `v1.0.2` GitHub Release has attached `ChargeFlow-v1.0.2.apk` and `.sha256` checksum.
 
 ## Blocked
 None.

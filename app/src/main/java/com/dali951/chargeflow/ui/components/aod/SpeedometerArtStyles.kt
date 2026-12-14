@@ -48,10 +48,13 @@ internal fun DrawScope.drawArtFamily(
                 val y = topY + i * (barH + gap)
                 val fromBottom = count - 1 - i
                 val active = fromBottom < activeCount
+                val wave = if (isCharging && active) SpeedometerLoopMath.periodicWave(fromBottom.toFloat() / count, phase) else 1f
+                val alpha = if (isCharging && active) 0.54f + 0.46f * wave else 1f
+                val animW = if (isCharging && active) w * (1f + 0.06f * wave * wave) else w
                 drawRoundRect(
-                    color = if (active) accent else track,
-                    topLeft = Offset(cx - w / 2f, y),
-                    size = Size(w, barH),
+                    color = if (active) accent.copy(alpha = alpha) else track,
+                    topLeft = Offset(cx - animW / 2f, y),
+                    size = Size(animW, barH),
                     cornerRadius = CornerRadius(barH / 2f, barH / 2f),
                 )
             }
@@ -80,7 +83,7 @@ internal fun DrawScope.drawArtFamily(
                     pm.getSegment(0f, pm.length * p, seg, true)
                     drawPath(seg, accent, style = Stroke(minDim * 0.025f, cap = StrokeCap.Round))
                 } else {
-                    drawPath(path, accent.copy(alpha = 0.38f), style = Stroke(minDim * 0.013f))
+                    drawPath(path, accent.copy(alpha = 0.42f), style = Stroke(minDim * 0.013f))
                 }
             }
         }
@@ -124,7 +127,7 @@ internal fun DrawScope.drawArtFamily(
                 val pm = PathMeasure().apply { setPath(path, false) }
                 val seg = Path()
                 pm.getSegment(0f, pm.length * p, seg, true)
-                drawPath(seg, accent.copy(alpha = if (strand == 0) 1f else 0.60f), style = Stroke(minDim * 0.020f, cap = StrokeCap.Round))
+                drawPath(seg, accent.copy(alpha = if (strand == 0) 1f else 0.62f), style = Stroke(minDim * 0.020f, cap = StrokeCap.Round))
             }
         }
         // 28. ORBITAL_SWIRL
@@ -137,7 +140,7 @@ internal fun DrawScope.drawArtFamily(
                     val ry = minDim * 0.37f
                     val oval = Rect(cx - rx, cy - ry, cx + rx, cy + ry)
                     drawArc(
-                        color = accent.copy(alpha = if (i < (p * 4f).toInt().coerceAtLeast(1)) 0.82f else 0.20f),
+                        color = accent.copy(alpha = if (i < (p * 4f).toInt().coerceAtLeast(1)) 0.85f else 0.22f),
                         startAngle = 0f,
                         sweepAngle = 210f * p.coerceAtLeast(0.25f),
                         useCenter = false,
@@ -174,22 +177,30 @@ internal fun DrawScope.drawArtFamily(
             val r = minDim * 0.39f
             val tl = Offset(cx - r, dialCy - r)
             val s = Size(r * 2f, r * 2f)
+            val sweep = 150f * p
             drawArc(track, 195f, 150f, false, tl, s, style = Stroke(minDim * 0.018f, cap = StrokeCap.Round))
-            drawArc(accent, 195f, 150f * p, false, tl, s, style = Stroke(minDim * 0.024f, cap = StrokeCap.Round))
+            drawArc(accent, 195f, sweep, false, tl, s, style = Stroke(minDim * 0.024f, cap = StrokeCap.Round))
+            if (isCharging && p > 0.03f) {
+                drawArcGlowComet(195f, sweep, phase, tl, s, minDim * 0.024f, accent)
+            }
             val ticks = 11
             for (i in 0 until ticks) {
                 val frac = i.toFloat() / (ticks - 1)
                 val rad = Math.toRadians((195f + 150f * frac).toDouble())
                 val inner = if (i % 2 == 0) r * 0.83f else r * 0.90f
+                val active = frac <= p
+                val w = if (isCharging && active) SpeedometerLoopMath.periodicWave(frac, phase) else 1f
+                val alpha = if (isCharging && active) 0.58f + 0.42f * w else 1f
                 drawLine(
-                    color = if (frac <= p) accent else track,
+                    color = if (active) accent.copy(alpha = alpha) else track,
                     start = Offset(cx + (cos(rad) * inner).toFloat(), dialCy + (sin(rad) * inner).toFloat()),
                     end = Offset(cx + (cos(rad) * r).toFloat(), dialCy + (sin(rad) * r).toFloat()),
                     strokeWidth = minDim * (if (i % 2 == 0) 0.018f else 0.011f),
                     cap = StrokeCap.Round,
                 )
             }
-            val needleDeg = 195f + 150f * p
+            val needleBreath = if (isCharging) 1.4f * sin(animAngle) else 0f
+            val needleDeg = (195f + 150f * p + needleBreath).coerceIn(195f, 345f)
             val nRad = Math.toRadians(needleDeg.toDouble())
             val nLen = r * 0.78f
             drawLine(
@@ -199,6 +210,10 @@ internal fun DrawScope.drawArtFamily(
                 strokeWidth = minDim * 0.022f,
                 cap = StrokeCap.Round,
             )
+            val hubPulse = if (isCharging) 0.5f + 0.5f * sin(animAngle) else 0f
+            if (isCharging) {
+                drawCircle(accent.copy(alpha = 0.25f * hubPulse), minDim * (0.052f + 0.015f * hubPulse), Offset(cx, dialCy))
+            }
             drawCircle(accent, minDim * 0.036f, Offset(cx, dialCy))
         }
         // 31. STACKED_BARS (6 equal-width horizontal bars stacking bottom-to-top)
@@ -212,10 +227,13 @@ internal fun DrawScope.drawArtFamily(
             for (i in 0 until count) {
                 val fromBottom = count - 1 - i
                 val active = fromBottom < activeCount
+                val w = if (isCharging && active) SpeedometerLoopMath.periodicWave(fromBottom.toFloat() / count, phase) else 1f
+                val alpha = if (isCharging && active) 0.52f + 0.48f * w else 1f
+                val animW = if (isCharging && active) barW * (1f + 0.05f * w * w) else barW
                 drawRoundRect(
-                    color = if (active) accent else track,
-                    topLeft = Offset(cx - barW / 2f, topY + i * (barH + gap)),
-                    size = Size(barW, barH),
+                    color = if (active) accent.copy(alpha = alpha) else track,
+                    topLeft = Offset(cx - animW / 2f, topY + i * (barH + gap)),
+                    size = Size(animW, barH),
                     cornerRadius = CornerRadius(barH / 2f, barH / 2f),
                 )
             }
@@ -232,10 +250,13 @@ internal fun DrawScope.drawArtFamily(
             val activeCount = (count * p).toInt()
             for (i in 0 until count) {
                 val frac = (i + 1f) / count
-                val wobble = if (isCharging && i < activeCount) 1f + 0.08f * sin(animAngle + i * 0.7f) else 1f
+                val active = i < activeCount
+                val wobble = if (isCharging && active) 1f + 0.14f * sin(animAngle + i * 0.7f) else 1f
+                val w = if (isCharging && active) SpeedometerLoopMath.periodicWave(i.toFloat() / count, phase) else 1f
+                val alpha = if (isCharging && active) 0.68f + 0.32f * w else 1f
                 val h = (maxH * (0.22f + 0.78f * frac) * wobble).coerceAtMost(maxH)
                 drawRoundRect(
-                    color = if (i < activeCount) accent else track,
+                    color = if (active) accent.copy(alpha = alpha) else track,
                     topLeft = Offset(startX + i * slot, baseY - h),
                     size = Size(barW, h),
                     cornerRadius = CornerRadius(barW / 2f, barW / 2f),
@@ -253,7 +274,7 @@ internal fun DrawScope.drawArtFamily(
                     drawOval(track.copy(alpha = 0.50f), oval.topLeft, oval.size, style = Stroke(minDim * 0.012f))
                     drawArc(
                         accent,
-                        startAngle = rotDeg + i * 120f,
+                        startAngle = rotDeg * 2f + i * 120f,
                         sweepAngle = 210f * p.coerceAtLeast(0.25f),
                         useCenter = false,
                         topLeft = oval.topLeft,
@@ -273,7 +294,7 @@ internal fun DrawScope.drawArtFamily(
                     val oval = Rect(cx - rx, cy - ry, cx + rx, cy + ry)
                     val active = i < (6f * p).toInt().coerceAtLeast(1)
                     drawOval(
-                        color = if (active) accent.copy(alpha = 0.72f) else track.copy(alpha = 0.42f),
+                        color = if (active) accent.copy(alpha = 0.75f) else track.copy(alpha = 0.42f),
                         topLeft = oval.topLeft,
                         size = oval.size,
                         style = Stroke(minDim * 0.013f),

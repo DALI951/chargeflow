@@ -36,12 +36,18 @@ internal fun DrawScope.drawArcFamily(
             val inset = sw / 2f + minDim * 0.06f
             val s = Size(minDim - inset * 2f, minDim - inset * 2f)
             val tl = Offset(cx - s.width / 2f, cy - s.height / 2f)
+            val sweep = (270f * p).coerceAtLeast(1f)
             drawArc(track, 135f, 270f, false, tl, s, style = Stroke(sw, cap = StrokeCap.Round))
-            drawArc(brush, 135f, (270f * p).coerceAtLeast(1f), false, tl, s, style = Stroke(sw, cap = StrokeCap.Round))
+            drawArc(brush, 135f, sweep, false, tl, s, style = Stroke(sw, cap = StrokeCap.Round))
             if (isCharging && p > 0.02f) {
+                drawArcGlowComet(135f, sweep, phase, tl, s, sw, accent)
                 val endRad = Math.toRadians((135f + 270f * p).toDouble())
                 val r = s.width / 2f
-                drawCircle(accent.copy(alpha = 0.35f * pulse), sw * 1.4f, Offset(cx + (cos(endRad) * r).toFloat(), cy + (sin(endRad) * r).toFloat()))
+                drawCircle(
+                    accent.copy(alpha = 0.22f + 0.30f * pulse),
+                    sw * (1.25f + 0.35f * pulse),
+                    Offset(cx + (cos(endRad) * r).toFloat(), cy + (sin(endRad) * r).toFloat()),
+                )
             }
         }
         // 2. THICK_RING_FULL
@@ -50,8 +56,12 @@ internal fun DrawScope.drawArcFamily(
             val inset = sw / 2f + minDim * 0.05f
             val s = Size(minDim - inset * 2f, minDim - inset * 2f)
             val tl = Offset(cx - s.width / 2f, cy - s.height / 2f)
+            val sweep = (360f * p).coerceAtLeast(1f)
             drawArc(track, -90f, 360f, false, tl, s, style = Stroke(sw))
-            drawArc(brush, -90f, (360f * p).coerceAtLeast(1f), false, tl, s, style = Stroke(sw, cap = StrokeCap.Round))
+            drawArc(brush, -90f, sweep, false, tl, s, style = Stroke(sw, cap = StrokeCap.Round))
+            if (isCharging && p > 0.02f) {
+                drawArcGlowComet(-90f, sweep, phase, tl, s, sw, accent)
+            }
         }
         // 3. THICK_ARC_OPEN (default)
         2 -> {
@@ -59,8 +69,19 @@ internal fun DrawScope.drawArcFamily(
             val inset = sw / 2f + minDim * 0.055f
             val s = Size(minDim - inset * 2f, minDim - inset * 2f)
             val tl = Offset(cx - s.width / 2f, cy - s.height / 2f)
+            val sweep = (264f * p).coerceAtLeast(1f)
             drawArc(track, 138f, 264f, false, tl, s, style = Stroke(sw, cap = StrokeCap.Round))
-            drawArc(brush, 138f, (264f * p).coerceAtLeast(1f), false, tl, s, style = Stroke(sw, cap = StrokeCap.Round))
+            drawArc(brush, 138f, sweep, false, tl, s, style = Stroke(sw, cap = StrokeCap.Round))
+            if (isCharging && p > 0.02f) {
+                drawArcGlowComet(138f, sweep, phase, tl, s, sw, accent)
+                val endRad = Math.toRadians((138f + sweep).toDouble())
+                val r = s.width / 2f
+                drawCircle(
+                    accent.copy(alpha = 0.16f + 0.24f * pulse),
+                    sw * (0.95f + 0.22f * pulse),
+                    Offset(cx + (cos(endRad) * r).toFloat(), cy + (sin(endRad) * r).toFloat()),
+                )
+            }
         }
         // 4. RADIAL_TICKS_OPEN
         3 -> {
@@ -73,14 +94,13 @@ internal fun DrawScope.drawArcFamily(
                 val deg = 135f + (270f / (count - 1)) * i
                 val rad = Math.toRadians(deg.toDouble())
                 val active = i < activeCount
-                val shimmer = if (isCharging && active) {
-                    val waveAngle = ((i.toFloat() / count) - phase) * 2f * PI.toFloat()
-                    0.78f + 0.22f * (0.5f + 0.5f * cos(waveAngle))
-                } else 1f
+                val w = if (isCharging && active) SpeedometerLoopMath.periodicWave(i.toFloat() / count, phase) else 1f
+                val alpha = if (isCharging && active) 0.58f + 0.42f * w else 1f
+                val extraOuter = if (isCharging && active) sw * 0.65f * w * w else 0f
                 drawLine(
-                    color = if (active) accent.copy(alpha = shimmer) else track,
+                    color = if (active) accent.copy(alpha = alpha) else track,
                     start = Offset(cx + (cos(rad) * innerR).toFloat(), cy + (sin(rad) * innerR).toFloat()),
-                    end = Offset(cx + (cos(rad) * outerR).toFloat(), cy + (sin(rad) * outerR).toFloat()),
+                    end = Offset(cx + (cos(rad) * (outerR + extraOuter)).toFloat(), cy + (sin(rad) * (outerR + extraOuter)).toFloat()),
                     strokeWidth = sw,
                     cap = StrokeCap.Round,
                 )
@@ -89,7 +109,7 @@ internal fun DrawScope.drawArcFamily(
         // 5. RADIAL_BARS_FULL
         4 -> {
             val count = 28
-            val outerR = minDim * 0.45f
+            val outerR = minDim * 0.44f
             val innerR = minDim * 0.34f
             val sw = minDim * 0.032f
             val activeCount = (count * p).toInt()
@@ -97,10 +117,13 @@ internal fun DrawScope.drawArcFamily(
                 val deg = -90f + (360f / count) * i
                 val rad = Math.toRadians(deg.toDouble())
                 val active = i < activeCount
+                val w = if (isCharging && active) SpeedometerLoopMath.periodicWave(i.toFloat() / count, phase) else 1f
+                val alpha = if (isCharging && active) 0.58f + 0.42f * w else 1f
+                val extraOuter = if (isCharging && active) minDim * 0.014f * w * w else 0f
                 drawLine(
-                    color = if (active) accent else track,
+                    color = if (active) accent.copy(alpha = alpha) else track,
                     start = Offset(cx + (cos(rad) * innerR).toFloat(), cy + (sin(rad) * innerR).toFloat()),
-                    end = Offset(cx + (cos(rad) * outerR).toFloat(), cy + (sin(rad) * outerR).toFloat()),
+                    end = Offset(cx + (cos(rad) * (outerR + extraOuter)).toFloat(), cy + (sin(rad) * (outerR + extraOuter)).toFloat()),
                     strokeWidth = sw,
                     cap = StrokeCap.Butt,
                 )
@@ -109,17 +132,21 @@ internal fun DrawScope.drawArcFamily(
         // 6. RADIAL_BARS_OPEN
         5 -> {
             val count = 24
-            val outerR = minDim * 0.44f
+            val outerR = minDim * 0.43f
             val innerR = minDim * 0.33f
             val sw = minDim * 0.028f
             val activeCount = (count * p).toInt()
             for (i in 0 until count) {
                 val deg = 135f + (270f / (count - 1)) * i
                 val rad = Math.toRadians(deg.toDouble())
+                val active = i < activeCount
+                val w = if (isCharging && active) SpeedometerLoopMath.periodicWave(i.toFloat() / count, phase) else 1f
+                val alpha = if (isCharging && active) 0.56f + 0.44f * w else 1f
+                val extraOuter = if (isCharging && active) minDim * 0.015f * w * w else 0f
                 drawLine(
-                    color = if (i < activeCount) accent else track,
+                    color = if (active) accent.copy(alpha = alpha) else track,
                     start = Offset(cx + (cos(rad) * innerR).toFloat(), cy + (sin(rad) * innerR).toFloat()),
-                    end = Offset(cx + (cos(rad) * outerR).toFloat(), cy + (sin(rad) * outerR).toFloat()),
+                    end = Offset(cx + (cos(rad) * (outerR + extraOuter)).toFloat(), cy + (sin(rad) * (outerR + extraOuter)).toFloat()),
                     strokeWidth = sw,
                     cap = StrokeCap.Round,
                 )
@@ -136,13 +163,12 @@ internal fun DrawScope.drawArcFamily(
             for (i in 0 until count) {
                 val deg = -90f + (360f / count) * i
                 val rad = Math.toRadians(deg.toDouble())
-                val boost = if (isCharging && i < activeCount) {
-                    val waveAngle = ((i.toFloat() / count) - phase) * 2f * PI.toFloat()
-                    val crest = (0.5f + 0.5f * cos(waveAngle))
-                    1f + 0.38f * crest * crest * crest
-                } else 1f
+                val active = i < activeCount
+                val w = if (isCharging && active) SpeedometerLoopMath.periodicWave(i.toFloat() / count, phase) else 1f
+                val boost = if (isCharging && active) 1f + 0.45f * w * w else 1f
+                val alpha = if (isCharging && active) 0.62f + 0.38f * w else 1f
                 drawCircle(
-                    color = if (i < activeCount) accent else track,
+                    color = if (active) accent.copy(alpha = alpha) else track,
                     radius = dotR * boost,
                     center = Offset(cx + (cos(rad) * r).toFloat(), cy + (sin(rad) * r).toFloat()),
                 )
@@ -159,9 +185,12 @@ internal fun DrawScope.drawArcFamily(
                 val frac = i.toFloat() / (outerN - 1)
                 val rad = Math.toRadians((180f + 180f * frac).toDouble())
                 val active = frac <= p
+                val w = if (isCharging && active) SpeedometerLoopMath.periodicWave(frac, phase) else 1f
+                val alpha = if (isCharging && active) 0.58f + 0.42f * w else 1f
+                val boost = if (isCharging && active) 1f + 0.28f * w * w else 1f
                 drawCircle(
-                    color = if (active) accent else track,
-                    radius = minDim * (0.017f + 0.008f * sin(frac * PI).toFloat()),
+                    color = if (active) accent.copy(alpha = alpha) else track,
+                    radius = minDim * (0.016f + 0.008f * sin(frac * PI).toFloat()) * boost,
                     center = Offset(cx + (cos(rad) * outerR).toFloat(), archCy + (sin(rad) * outerR).toFloat()),
                 )
             }
@@ -169,9 +198,12 @@ internal fun DrawScope.drawArcFamily(
                 val frac = i.toFloat() / (innerN - 1)
                 val rad = Math.toRadians((180f + 180f * frac).toDouble())
                 val active = frac <= p
+                val w = if (isCharging && active) SpeedometerLoopMath.periodicWave(frac, phase) else 1f
+                val alpha = if (isCharging && active) 0.42f + 0.45f * w else 0.72f
+                val boost = if (isCharging && active) 1f + 0.22f * w * w else 1f
                 drawCircle(
-                    color = if (active) accent.copy(alpha = 0.72f) else track.copy(alpha = 0.6f),
-                    radius = minDim * 0.013f,
+                    color = if (active) accent.copy(alpha = alpha) else track.copy(alpha = 0.6f),
+                    radius = minDim * 0.013f * boost,
                     center = Offset(cx + (cos(rad) * innerR).toFloat(), archCy + (sin(rad) * innerR).toFloat()),
                 )
             }
@@ -188,7 +220,7 @@ internal fun DrawScope.drawArcFamily(
                 val fillPath = Path()
                 val yOff = (layer - 1) * minDim * 0.036f
                 val amp = minDim * (0.068f - layer * 0.01f)
-                val shift = phase * 2f * PI.toFloat() + layer * 0.6f
+                val shift = (if (isCharging) phase * 2f * PI.toFloat() else 0.3f) + layer * 0.6f
                 for (s in 0..steps) {
                     val t = s.toFloat() / steps
                     val x = startX + totalW * t
@@ -221,13 +253,17 @@ internal fun DrawScope.drawArcFamily(
                 for (r in 0 until rows) {
                     val fromBottom = rows - 1 - r
                     val active = fromBottom < activeRows
+                    val w = if (isCharging && active) SpeedometerLoopMath.periodicWave(fromBottom.toFloat() / rows, phase) else 1f
                     for (c in 0 until cols) {
                         val x = cx + side * (minDim * 0.25f + c * colGap)
                         val slant = c * minDim * 0.028f * (if (r < rows / 2) -0.8f else 0.8f)
                         val y = topY + r * rowGap + slant
+                        val depthAlpha = 0.5f + 0.5f * (1f - c / cols.toFloat())
+                        val animAlpha = if (isCharging && active) (0.55f + 0.45f * w) * depthAlpha else depthAlpha
+                        val boost = if (isCharging && active) 1f + 0.24f * w * w else 1f
                         drawCircle(
-                            color = if (active) accent.copy(alpha = 0.5f + 0.5f * (1f - c / cols.toFloat())) else track,
-                            radius = minDim * (0.014f + 0.004f * (cols - c) / cols),
+                            color = if (active) accent.copy(alpha = animAlpha) else track,
+                            radius = minDim * (0.014f + 0.004f * (cols - c) / cols) * boost,
                             center = Offset(x, y),
                         )
                     }
@@ -244,16 +280,81 @@ internal fun DrawScope.drawArcFamily(
                 val sw = minDim * 0.017f
                 drawArc(track, 20f, 140f, false, tl, s, style = Stroke(sw, cap = StrokeCap.Round))
                 val sweep = (140f * p).coerceAtLeast(1f)
+                val baseAlpha = 1f - i * 0.14f
+                val w = if (isCharging) SpeedometerLoopMath.periodicWave(i.toFloat() / layers, phase) else 1f
+                val animAlpha = if (isCharging) (baseAlpha * (0.52f + 0.48f * w)).coerceIn(0.15f, 1f) else baseAlpha
+                val animSw = if (isCharging) sw * (1f + 0.22f * w * w) else sw
                 drawArc(
-                    accent.copy(alpha = 1f - i * 0.14f),
+                    accent.copy(alpha = animAlpha),
                     160f - sweep,
                     sweep,
                     false,
                     tl,
                     s,
-                    style = Stroke(sw, cap = StrokeCap.Round),
+                    style = Stroke(animSw, cap = StrokeCap.Round),
                 )
             }
         }
+    }
+}
+
+/**
+ * Draws a smooth luminous charging glow gliding along an arc with zero loop-boundary pop.
+ * Full closed rings orbit continuously 360°; open/partial arcs smoothly fade in/out via sin^2(pi*phase).
+ */
+internal fun DrawScope.drawArcGlowComet(
+    startDeg: Float,
+    totalSweep: Float,
+    phase: Float,
+    topLeft: Offset,
+    arcSize: Size,
+    strokeWidth: Float,
+    accent: Color,
+) {
+    if (totalSweep < 10f) return
+    val cometLen = minOf(44f, totalSweep * 0.32f)
+    if (totalSweep >= 355f) {
+        val headStart = startDeg + phase * 360f
+        drawArc(
+            color = Color.White.copy(alpha = 0.34f),
+            startAngle = headStart,
+            sweepAngle = cometLen,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(strokeWidth * 0.72f, cap = StrokeCap.Round),
+        )
+        drawArc(
+            color = accent.copy(alpha = 0.42f),
+            startAngle = headStart - 8f,
+            sweepAngle = cometLen + 16f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(strokeWidth * 1.18f, cap = StrokeCap.Round),
+        )
+    } else {
+        val env = SpeedometerLoopMath.windowedSweepAlpha(phase)
+        if (env <= 0.01f) return
+        val travel = (totalSweep - cometLen).coerceAtLeast(0f)
+        val headStart = startDeg + travel * phase
+        drawArc(
+            color = accent.copy(alpha = 0.40f * env),
+            startAngle = headStart,
+            sweepAngle = cometLen,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(strokeWidth * 1.18f, cap = StrokeCap.Round),
+        )
+        drawArc(
+            color = Color.White.copy(alpha = 0.38f * env),
+            startAngle = headStart + cometLen * 0.18f,
+            sweepAngle = cometLen * 0.64f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(strokeWidth * 0.56f, cap = StrokeCap.Round),
+        )
     }
 }
