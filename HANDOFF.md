@@ -1,22 +1,22 @@
 # HANDOFF.md — ChargeFlow
 
-Last updated: 2026-12-14
+Last updated: 2026-12-21
 
 ## Status
-**v1.0.2 releasing.** Continuous, never-stopping, zero-stutter VSYNC speedometer animations across all 33 visual styles + preview/plugged animation fix + default Power Saving pause set to Never (`0s`).
+**v1.0.3 releasing.** Replaced all remaining preset/mock values on Design screen with live battery telemetry, added real-time kernel sysfs battery probing with `BatteryManager` fallbacks, hardened amperage scale/polarity detection, and wired instant refresh on screen wake and app resume.
 
 ## Done
-- Replaced `rememberInfiniteTransition` with a monotonic VSYNC `withFrameNanos` modular clock in `SpeedometerRenderer` (zero end-of-loop stall frame, immune to system "Reduce animations" / `MotionDurationScale == 0`).
-- Default `powerSavingSeconds` changed from `30` to `0` (Never) in `UserPreferences` & `UserPreferencesRepository` so AOD animations do not stop after 30 seconds; `ChargingActivity` now resets interaction state on `onResume()` / `onNewIntent()` and never auto-pauses in Preview mode.
-- Enabled live animations in Design mockup, full-screen Preview, and plugged-but-not-charging (`NOT_CHARGING` / Samsung Protect Battery) states via `SpeedometerLoopMath.shouldAnimate`.
-- Animated all 33 visual speedometer styles with mathematically continuous start-equals-end loops (`periodicWave`, `windowedSweepAlpha`, exact symmetry rotations, 1-pitch `dashOffset`, and live liquid surface waves).
-- Kept v1.0.1 hybrid real-time `00.00%` decimal battery precision and high-current Samsung mA scale fix.
+- Replaced all hardcoded preset values in `DesignScreen` (`33.9°C`, `4.102 V`, `1h 12m`, `78.56%`, `18m` duration) with real live `snapshot` and `activeSession` telemetry.
+- Added `SysfsBatteryProbe` to read uncached hardware `voltage_now`, `temp`, `current_now`, `charge_counter`, and `charge_full` when permitted by SELinux, with seamless `BatteryManager` / `ACTION_BATTERY_CHANGED` fallbacks.
+- Fixed `BatteryReader` to check both `getLongProperty` and `getIntProperty` for `BATTERY_PROPERTY_CHARGE_COUNTER` and resolve dual-cell voltage using the current read's `rawVoltageMv`.
+- Hardened `OemCurrentNormalizer` to avoid false `MILLI_AMPS` locks on tiny µA trickle readings and apply learned inverted kernel polarity in `FULL` / `NOT_CHARGING` states.
+- Wired `ACTION_SCREEN_ON` in `BatteryMonitorService` and `ON_RESUME` refresh in `MainActivity` so waking or reopening the app always displays fresh telemetry immediately.
 
 ## In progress
-Verifying unit tests, signed release build, and GitHub Actions `v1.0.2` release.
+Verifying unit tests, signed release build, and GitHub Actions `v1.0.3` release.
 
 ## Next step
-Verify `v1.0.2` GitHub Release has attached `ChargeFlow-v1.0.2.apk` and `.sha256` checksum.
+Verify `v1.0.3` GitHub Release has attached `ChargeFlow-v1.0.3.apk` and `.sha256` checksum, and confirm real-time readings on device.
 
 ## Blocked
 None.
