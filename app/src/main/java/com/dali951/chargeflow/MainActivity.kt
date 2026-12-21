@@ -50,6 +50,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -68,6 +69,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -240,6 +244,20 @@ private fun ChargeFlowRoot(app: ChargeFlowApp) {
         }
     }
 
+    // Refresh live battery telemetry immediately whenever the app resumes
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                scope.launch(Dispatchers.IO) {
+                    app.readCurrentSnapshot()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     // Keep live UI fresh even if background monitoring is temporarily paused
     LaunchedEffect(isServiceRunning) {
         if (!isServiceRunning) {
@@ -381,6 +399,7 @@ private fun ChargeFlowRoot(app: ChargeFlowApp) {
                         prefs = prefs,
                         prefsRepo = app.prefsRepo,
                         effectiveCapacityMah = effectiveCap,
+                        activeSession = activeSession,
                         notifications = aodNotifications,
                         mediaState = mediaState,
                         onOpenWidgets = { navController.navigate(Routes.WIDGETS) },

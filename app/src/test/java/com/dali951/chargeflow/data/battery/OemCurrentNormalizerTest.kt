@@ -81,6 +81,28 @@ class OemCurrentNormalizerTest {
     }
 
     @Test
+    fun tinyMicroAmpTrickleDoesNotLockMilliAmpsAndRecoversToMicroAmps() {
+        val norm = OemCurrentNormalizer()
+        // Tiny 40 uA noise near full should not prematurely lock MILLI_AMPS
+        norm.normalize(rawCurrentNow = 40, status = ChargeStatus.CHARGING)
+        assertEquals(OemCurrentNormalizer.UnitScale.UNKNOWN, norm.detectedScale)
+
+        // Normal 220 mA (220,000 uA) locks MICRO_AMPS cleanly
+        val real = norm.normalize(rawCurrentNow = 220_000, status = ChargeStatus.CHARGING)
+        assertEquals(220.0, real, 0.01)
+        assertEquals(OemCurrentNormalizer.UnitScale.MICRO_AMPS, norm.detectedScale)
+    }
+
+    @Test
+    fun invertedPolarityLearnedDuringDischargeAppliesToFullAndNotCharging() {
+        val norm = OemCurrentNormalizer()
+        // Inverted kernel reports positive while discharging
+        assertEquals(-500.0, norm.normalize(500_000, status = ChargeStatus.DISCHARGING), 0.01)
+        // When FULL, negative raw from an inverted kernel means small positive trickle charge
+        assertEquals(50.0, norm.normalize(-50_000, status = ChargeStatus.FULL), 0.01)
+    }
+
+    @Test
     fun dualCellVoltageDoublesSingleCellOnly() {
         val doubled = DualCellVoltage.resolve(4150, dualCellEnabled = true)
         assertEquals(8300, doubled.displayVoltageMv)

@@ -101,9 +101,8 @@ class ChargeFlowApp : Application() {
     }
 
     fun readCurrentSnapshot(overrideIntent: Intent? = null): BatterySnapshot {
-        val dualCell = isDualCellActive()
         val snap = batteryReader.read(
-            dualCellEnabled = dualCell,
+            dualCellResolver = { rawMv -> isDualCellActive(rawMv) },
             knownCapacityMah = effectiveCapacityMah.value,
             overrideIntent = overrideIntent,
         )

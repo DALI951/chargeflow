@@ -12,11 +12,23 @@ class BatteryReader(private val context: Context) {
     private val batteryManager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
     private val currentNormalizer = OemCurrentNormalizer()
     private val decimalInterpolator = DecimalPercentInterpolator()
+    private val sysfsProbe = SysfsBatteryProbe()
     private var lastChargeCounterUah: Long? = null
 
     @Synchronized
     fun read(
         dualCellEnabled: Boolean,
+        knownCapacityMah: Int?,
+        overrideIntent: Intent? = null,
+    ): BatterySnapshot = read(
+        dualCellResolver = { dualCellEnabled },
+        knownCapacityMah = knownCapacityMah,
+        overrideIntent = overrideIntent,
+    )
+
+    @Synchronized
+    fun read(
+        dualCellResolver: (rawVoltageMv: Int) -> Boolean,
         knownCapacityMah: Int?,
         overrideIntent: Intent? = null,
     ): BatterySnapshot {
@@ -33,15 +45,17 @@ class BatteryReader(private val context: Context) {
 
         val rawVoltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
         // Some legacy devices report voltage in microvolts (> 100_000) or volts (< 20)
-        val rawVoltageMv = when {
+        val intentVoltageMv = when {
             rawVoltage > 100_000 -> rawVoltage / 1000
             rawVoltage in 1..20 -> rawVoltage * 1000
             else -> rawVoltage
         }
+        val rawVoltageMv = sysfsProbe.readVoltageMv() ?: intentVoltageMv
+        val dualCellEnabled = dualCellResolver(rawVoltageMv)
         val voltageResolved = DualCellVoltage.resolve(rawVoltageMv, dualCellEnabled)
 
         val tempTenths = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0
-        val tempC = tempTenths / 10.0
+        val tempC = sysfsProbe.readTempC() ?: (tempTenths / 10.0)
 
         val statusInt = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
             ?: BatteryManager.BATTERY_STATUS_UNKNOWN
@@ -67,14 +81,24 @@ class BatteryReader(private val context: Context) {
         val technology = intent?.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY)?.takeIf { it.isNotBlank() }
             ?: "Li-ion"
 
-        val chargeCounterRaw = batteryManager.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
-        val chargeCounterUah = if (chargeCounterRaw in 1L..Long.MAX_VALUE - 1) chargeCounterRaw else 0L
+        val chargeCounterLong = batteryManager.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+        val chargeCounterInt = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+        val chargeCounterUah = when {
+            chargeCounterLong in 1L..Long.MAX_VALUE - 1 -> chargeCounterLong
+            chargeCounterInt in 1..Int.MAX_VALUE - 1 -> chargeCounterInt.toLong()
+            else -> sysfsProbe.readChargeCounterUah() ?: 0L
+        }
         val chargeDelta = if (chargeCounterUah > 0L && lastChargeCounterUah != null && lastChargeCounterUah!! > 0L) {
             chargeCounterUah - lastChargeCounterUah!!
         } else null
         if (chargeCounterUah > 0L) lastChargeCounterUah = chargeCounterUah
 
-        val rawCurrentNow = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+        val bmCurrentNow = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+        val rawCurrentNow = if (bmCurrentNow != Int.MIN_VALUE && bmCurrentNow != Int.MAX_VALUE && bmCurrentNow != 0) {
+            bmCurrentNow
+        } else {
+            sysfsProbe.readCurrentNowRaw() ?: bmCurrentNow
+        }
         val rawCurrentAvg = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)
         val currentMa = currentNormalizer.normalize(
             rawCurrentNow = rawCurrentNow,
@@ -85,10 +109,11 @@ class BatteryReader(private val context: Context) {
 
         val wattageW = (voltageResolved.displayVoltageMv.toDouble() * currentMa) / 1_000_000.0
 
+        val effectiveCapacityForInterp = knownCapacityMah ?: sysfsProbe.readChargeFullMah()
         val preciseLevel = decimalInterpolator.compute(
             level = level,
             chargeCounterUah = chargeCounterUah,
-            capacityMah = knownCapacityMah,
+            capacityMah = effectiveCapacityForInterp,
             status = status,
             currentMa = currentMa,
             nowMs = System.nanoTime() / 1_000_000L,

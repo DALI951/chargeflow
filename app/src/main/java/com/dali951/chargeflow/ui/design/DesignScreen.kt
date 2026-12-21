@@ -75,6 +75,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.dali951.chargeflow.R
 import com.dali951.chargeflow.data.battery.BatteryFormatters
 import com.dali951.chargeflow.data.battery.BatterySnapshot
+import com.dali951.chargeflow.data.battery.ChargeStatus
+import com.dali951.chargeflow.data.db.BatterySessionEntity
 import com.dali951.chargeflow.data.prefs.AodActivationMode
 import com.dali951.chargeflow.data.prefs.AodMetric
 import com.dali951.chargeflow.data.prefs.BatteryDetailsStyle
@@ -111,6 +113,7 @@ fun DesignScreen(
     prefs: UserPreferences,
     prefsRepo: UserPreferencesRepository,
     effectiveCapacityMah: Int?,
+    activeSession: BatterySessionEntity?,
     notifications: List<AodNotificationItem>,
     mediaState: MediaPlaybackState?,
     onOpenWidgets: () -> Unit,
@@ -140,19 +143,53 @@ fun DesignScreen(
     var showDateDialog by remember { mutableStateOf(false) }
     var pickingTimeFor by remember { mutableStateOf<String?>(null) } // "from" or "until"
 
-    val nowMs = System.currentTimeMillis()
+    val nowMs = snapshot.timestampMs.takeIf { it > 0L } ?: System.currentTimeMillis()
     val thumbTime = remember(nowMs / 30_000L, prefs.use24HourTime) {
         SimpleDateFormat(if (prefs.use24HourTime) "HH:mm" else "h:mm", Locale.US).format(Date(nowMs))
     }
-    val thumbMetrics = remember {
+    val etaMs = remember(snapshot, effectiveCapacityMah, activeSession) {
+        val avgCur = activeSession?.takeIf { it.sampleCount >= 4 }?.let {
+            if (it.isCharge) it.avgAbsCurrentMa else -it.avgAbsCurrentMa
+        }
+        BatteryFormatters.estimateRemainingMs(snapshot, effectiveCapacityMah, avgCur)
+    }
+    val chargeDurMs = activeSession?.takeIf { it.isCharge }?.durationMs(nowMs)
+    val thumbMetrics = remember(snapshot, prefs.useFahrenheit, etaMs) {
         listOf(
-            AodMetricDisplay(AodMetric.TEMP, "Temp", "33.9°C", "33.9", "°C", metricIcon(AodMetric.TEMP)),
-            AodMetricDisplay(AodMetric.VOLTAGE, "Voltage", "4.102 V", "4.102", "V", metricIcon(AodMetric.VOLTAGE)),
-            AodMetricDisplay(AodMetric.ESTIMATE, "Estimate", "1h 12m", "01:12", "h:m", metricIcon(AodMetric.ESTIMATE)),
+            AodMetricDisplay(
+                AodMetric.TEMP,
+                "Temp",
+                BatteryFormatters.formatTemp(snapshot.tempC, prefs.useFahrenheit),
+                BatteryFormatters.formatTempValueOnly(snapshot.tempC, prefs.useFahrenheit),
+                BatteryFormatters.tempUnitSymbol(prefs.useFahrenheit),
+                metricIcon(AodMetric.TEMP),
+            ),
+            AodMetricDisplay(
+                AodMetric.VOLTAGE,
+                "Voltage",
+                BatteryFormatters.formatVoltageV(snapshot.displayVoltageMv, 3),
+                String.format(Locale.US, "%.3f", snapshot.displayVoltageMv / 1000.0),
+                "V",
+                metricIcon(AodMetric.VOLTAGE),
+            ),
+            AodMetricDisplay(
+                AodMetric.ESTIMATE,
+                "Estimate",
+                etaMs?.let { BatteryFormatters.formatDurationShort(it) } ?: "-",
+                etaMs?.let { BatteryFormatters.formatDurationColon(it) } ?: "--:--",
+                "h:m",
+                metricIcon(AodMetric.ESTIMATE),
+            ),
         )
     }
-    val etaMs = remember(snapshot, effectiveCapacityMah) {
-        BatteryFormatters.estimateRemainingMs(snapshot, effectiveCapacityMah)
+    val thumbProgress = (snapshot.levelPrecise / 100.0).toFloat().coerceIn(0f, 1f)
+    val thumbPreciseText = BatteryFormatters.formatPercentPrecise(snapshot.levelPrecise)
+    val thumbIntText = "${snapshot.level}%"
+    val thumbStatusText = when {
+        snapshot.isFull || (snapshot.isPlugged && snapshot.level >= 100) -> "CHARGED"
+        snapshot.isCharging -> "CHARGING"
+        snapshot.status == ChargeStatus.DISCHARGING -> "DISCHARGING"
+        else -> "READY"
     }
 
     val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
@@ -197,7 +234,7 @@ fun DesignScreen(
                             prefs = prefs,
                             nowMs = nowMs,
                             estimateMs = etaMs,
-                            chargingDurationMs = 18 * 60_000L,
+                            chargingDurationMs = chargeDurMs,
                             notifications = notifications,
                             mediaState = mediaState,
                             animate = true,
@@ -369,9 +406,9 @@ fun DesignScreen(
                         ) {
                             SpeedometerGauge(
                                 style = style,
-                                progress = 0.7856f,
-                                primaryText = if (style.ordinal <= 6) "78.56%" else "78%",
-                                statusText = "CHARGING",
+                                progress = thumbProgress,
+                                primaryText = if (style.ordinal <= 6) thumbPreciseText else thumbIntText,
+                                statusText = thumbStatusText,
                                 colorChoice = SpeedometerColor.WHITE,
                                 brightness = 1f,
                                 isCharging = false,

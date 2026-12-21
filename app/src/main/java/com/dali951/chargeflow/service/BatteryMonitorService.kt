@@ -68,6 +68,7 @@ class BatteryMonitorService : LifecycleService() {
                 }
                 Intent.ACTION_POWER_CONNECTED -> handlePowerConnected()
                 Intent.ACTION_POWER_DISCONNECTED -> handlePowerDisconnected()
+                Intent.ACTION_SCREEN_ON -> startPollingLoop()
                 Intent.ACTION_SCREEN_OFF -> handleScreenOff()
                 Intent.ACTION_USER_PRESENT -> synchronized(aodLock) {
                     aodStateMachine.onUserPresent()
@@ -94,6 +95,7 @@ class BatteryMonitorService : LifecycleService() {
             addAction(Intent.ACTION_BATTERY_CHANGED)
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(ACTION_AOD_USER_DISMISSED)
