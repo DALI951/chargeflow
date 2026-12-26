@@ -85,7 +85,6 @@ internal class SysfsBatteryProbe(
     companion object {
         private val DEFAULT_BASE_DIRS = listOf(
             "/sys/class/power_supply/battery",
-            "/sys/class/power_supply/bms",
             "/sys/class/power_supply/Battery",
             "/sys/class/power_supply/max170xx_battery",
             "/sys/class/power_supply/qcom-battery",
@@ -102,12 +101,11 @@ internal class SysfsBatteryProbe(
         }
 
         internal fun normalizeTempToC(raw: Long): Double? {
-            // Standard Linux power_supply reports tenths of °C (e.g. 324 -> 32.4°C).
-            // Some kernels report millidegrees (32400 -> 32.4°C) or whole °C (32 -> 32.0°C).
+            // Standard Linux power_supply/temp reports tenths of °C (e.g. 238 -> 23.8°C, 85 -> 8.5°C).
+            // Some kernels report millidegrees (23800 -> 23.8°C).
             val tempC = when {
                 raw in -200_000L..120_000L && (raw >= 1000L || raw <= -1000L) -> raw / 1000.0
-                raw in -200L..1200L && (raw >= 100L || raw <= -100L) -> raw / 10.0
-                raw in -20L..95L -> raw.toDouble()
+                raw in -200L..950L -> raw / 10.0
                 else -> return null
             }
             return tempC.takeIf { it in -20.0..95.0 }

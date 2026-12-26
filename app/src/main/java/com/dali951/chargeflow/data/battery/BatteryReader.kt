@@ -11,9 +11,30 @@ class BatteryReader(private val context: Context) {
 
     private val batteryManager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
     private val currentNormalizer = OemCurrentNormalizer()
+    private val sysfsCurrentNormalizer = OemCurrentNormalizer()
     private val decimalInterpolator = DecimalPercentInterpolator()
     private val sysfsProbe = SysfsBatteryProbe()
+    private val calibrationPrefs by lazy {
+        context.getSharedPreferences("decimal_percent_calibration", Context.MODE_PRIVATE)
+    }
     private var lastChargeCounterUah: Long? = null
+    private var lastPersistedMs: Long = 0L
+
+    init {
+        val savedTime = calibrationPrefs.getLong("ts", 0L)
+        val savedLevel = calibrationPrefs.getInt("level", -1)
+        val savedFrac = calibrationPrefs.getFloat("frac", -1f).toDouble()
+        val savedChg = calibrationPrefs.getFloat("chg_mah_pct", -1f).toDouble().takeIf { it > 0.0 }
+        val savedDis = calibrationPrefs.getFloat("dis_mah_pct", -1f).toDouble().takeIf { it > 0.0 }
+        // Always restore learned mAh-per-percent calibration; restore sub-percent only if fresh (< 2 min)
+        val isRecent = savedTime > 0L && (System.currentTimeMillis() - savedTime) in 0L..120_000L
+        decimalInterpolator.restoreState(
+            savedLevel = if (isRecent) savedLevel else -1,
+            savedRawFraction = if (isRecent && savedFrac >= 0.0) savedFrac else 0.0,
+            savedChargingMahPerPct = savedChg,
+            savedDischargingMahPerPct = savedDis,
+        )
+    }
 
     @Synchronized
     fun read(
@@ -37,10 +58,21 @@ class BatteryReader(private val context: Context) {
 
         val rawLevel = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
-        val level = if (rawLevel >= 0 && scale > 0) {
+        val intentLevel = if (rawLevel >= 0 && scale > 0) {
             ((rawLevel * 100f) / scale).roundToInt().coerceIn(0, 100)
         } else {
-            batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
+            -1
+        }
+        val halCapacity = if (overrideIntent == null) {
+            batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        } else {
+            Int.MIN_VALUE
+        }
+        val level = when {
+            halCapacity in 1..100 -> halCapacity
+            halCapacity == 0 && intentLevel == 0 -> 0
+            intentLevel in 0..100 -> intentLevel
+            else -> halCapacity.coerceIn(0, 100)
         }
 
         val rawVoltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
@@ -50,15 +82,41 @@ class BatteryReader(private val context: Context) {
             rawVoltage in 1..20 -> rawVoltage * 1000
             else -> rawVoltage
         }
-        val rawVoltageMv = sysfsProbe.readVoltageMv() ?: intentVoltageMv
+        val sysfsVoltageMv = sysfsProbe.readVoltageMv()
+        val rawVoltageMv = when {
+            sysfsVoltageMv != null && (intentVoltageMv <= 0 || kotlin.math.abs(sysfsVoltageMv - intentVoltageMv) <= 500) ->
+                sysfsVoltageMv
+            else -> intentVoltageMv
+        }
         val dualCellEnabled = dualCellResolver(rawVoltageMv)
         val voltageResolved = DualCellVoltage.resolve(rawVoltageMv, dualCellEnabled)
 
         val tempTenths = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0
-        val tempC = sysfsProbe.readTempC() ?: (tempTenths / 10.0)
+        val intentTempC = tempTenths / 10.0
+        val sysfsTempC = sysfsProbe.readTempC()
+        val tempC = when {
+            sysfsTempC != null && (tempTenths == 0 || kotlin.math.abs(sysfsTempC - intentTempC) <= 15.0) -> sysfsTempC
+            else -> intentTempC
+        }
 
-        val statusInt = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
+        val intentStatusInt = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
             ?: BatteryManager.BATTERY_STATUS_UNKNOWN
+        val halStatusInt = if (overrideIntent == null) {
+            batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS)
+        } else {
+            BatteryManager.BATTERY_STATUS_UNKNOWN
+        }
+        val statusInt = if (halStatusInt in listOf(
+                BatteryManager.BATTERY_STATUS_CHARGING,
+                BatteryManager.BATTERY_STATUS_DISCHARGING,
+                BatteryManager.BATTERY_STATUS_FULL,
+                BatteryManager.BATTERY_STATUS_NOT_CHARGING,
+            )
+        ) {
+            halStatusInt
+        } else {
+            intentStatusInt
+        }
         val status = when (statusInt) {
             BatteryManager.BATTERY_STATUS_CHARGING -> ChargeStatus.CHARGING
             BatteryManager.BATTERY_STATUS_DISCHARGING -> ChargeStatus.DISCHARGING
@@ -94,18 +152,29 @@ class BatteryReader(private val context: Context) {
         if (chargeCounterUah > 0L) lastChargeCounterUah = chargeCounterUah
 
         val bmCurrentNow = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
-        val rawCurrentNow = if (bmCurrentNow != Int.MIN_VALUE && bmCurrentNow != Int.MAX_VALUE && bmCurrentNow != 0) {
-            bmCurrentNow
+        val bmCurrentAvg = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)
+        val bmValid = (bmCurrentNow != Int.MIN_VALUE && bmCurrentNow != Int.MAX_VALUE && bmCurrentNow != 0) ||
+            (bmCurrentAvg != Int.MIN_VALUE && bmCurrentAvg != Int.MAX_VALUE && bmCurrentAvg != 0)
+        val currentMa = if (bmValid) {
+            currentNormalizer.normalize(
+                rawCurrentNow = bmCurrentNow,
+                rawCurrentAvg = bmCurrentAvg,
+                status = status,
+                chargeCounterDeltaUah = chargeDelta,
+            )
         } else {
-            sysfsProbe.readCurrentNowRaw() ?: bmCurrentNow
+            val sysfsRaw = sysfsProbe.readCurrentNowRaw()
+            if (sysfsRaw != null && sysfsRaw != 0) {
+                sysfsCurrentNormalizer.normalize(
+                    rawCurrentNow = sysfsRaw,
+                    rawCurrentAvg = 0,
+                    status = status,
+                    chargeCounterDeltaUah = chargeDelta,
+                )
+            } else {
+                0.0
+            }
         }
-        val rawCurrentAvg = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)
-        val currentMa = currentNormalizer.normalize(
-            rawCurrentNow = rawCurrentNow,
-            rawCurrentAvg = rawCurrentAvg,
-            status = status,
-            chargeCounterDeltaUah = chargeDelta,
-        )
 
         val wattageW = (voltageResolved.displayVoltageMv.toDouble() * currentMa) / 1_000_000.0
 
@@ -118,6 +187,20 @@ class BatteryReader(private val context: Context) {
             currentMa = currentMa,
             nowMs = System.nanoTime() / 1_000_000L,
         )
+
+        val nowWallMs = System.currentTimeMillis()
+        if (nowWallMs - lastPersistedMs >= 5_000L) {
+            lastPersistedMs = nowWallMs
+            calibrationPrefs.edit()
+                .putLong("ts", nowWallMs)
+                .putInt("level", level)
+                .putFloat("frac", decimalInterpolator.currentRawFraction().toFloat())
+                .apply {
+                    decimalInterpolator.learnedChargingMahPerPct?.let { putFloat("chg_mah_pct", it.toFloat()) }
+                    decimalInterpolator.learnedDischargingMahPerPct?.let { putFloat("dis_mah_pct", it.toFloat()) }
+                }
+                .apply()
+        }
 
         val cycleCount = if (Build.VERSION.SDK_INT >= 34) {
             intent?.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1)?.takeIf { it >= 0 }
