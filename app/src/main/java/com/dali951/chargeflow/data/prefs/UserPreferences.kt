@@ -1,8 +1,8 @@
 package com.dali951.chargeflow.data.prefs
 
 data class UserPreferences(
-    // Monitoring
-    val monitoringEnabled: Boolean = true,
+    // Monitoring (24/7 foreground service is opt-in so there is never a stuck notification by default)
+    val monitoringEnabled: Boolean = false,
 
     // AOD Design
     val aodActivation: AodActivationMode = AodActivationMode.ALWAYS_WHEN_CHARGING,
@@ -60,7 +60,7 @@ data class UserPreferences(
         NotifMetric.TEMPERATURE,
         NotifMetric.VOLTAGE,
     ),
-    val showNotifOnLockScreen: Boolean = true,
+    val showNotifOnLockScreen: Boolean = false,
 
     // Updater
     val autoCheckUpdates: Boolean = true,

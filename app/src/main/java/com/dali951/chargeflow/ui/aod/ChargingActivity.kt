@@ -43,6 +43,7 @@ import com.dali951.chargeflow.ChargeFlowApp
 import com.dali951.chargeflow.data.battery.BatteryFormatters
 import com.dali951.chargeflow.service.BatteryMonitorService
 import com.dali951.chargeflow.service.ChargeFlowNotificationListener
+import com.dali951.chargeflow.service.ChargingTriggerJobService
 import com.dali951.chargeflow.ui.components.aod.AodScreenContent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -107,8 +108,21 @@ class ChargingActivity : ComponentActivity() {
             LaunchedEffect(prefs.powerSavingSeconds, prefs.dimAfterSeconds, prefs.hideAfterSeconds, previewMode) {
                 while (true) {
                     nowMs = System.currentTimeMillis()
-                    withContext(Dispatchers.IO) {
-                        app.readCurrentSnapshot()
+                    val snap = withContext(Dispatchers.IO) {
+                        if (app.isServiceRunning.value) {
+                            app.readCurrentSnapshot()
+                        } else {
+                            app.telemetryRecorder.sampleAndRecord().snapshot
+                        }
+                    }
+
+                    // Auto-dismiss live AOD when unplugged even in zero-notification mode
+                    if (!previewMode && !snap.isPlugged) {
+                        if (!app.isServiceRunning.value) {
+                            ChargingTriggerJobService.schedule(this@ChargingActivity)
+                        }
+                        finishWithoutAnimation()
+                        break
                     }
                     val idleSec = (nowMs - lastInteractionMsState.longValue) / 1000L
 

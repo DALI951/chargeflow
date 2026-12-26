@@ -91,7 +91,7 @@
                 android:value="true" />
         </service>
 
-        <!-- Persistent battery monitoring foreground service -->
+        <!-- Persistent battery monitoring foreground service (opt-in 24/7 mode) -->
         <service
             android:name=".service.BatteryMonitorService"
             android:exported="false"
@@ -100,6 +100,12 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Real-time battery current, voltage, temperature, session tracking, charging alarms, home-screen widget updates, and Always-On Display charging screen trigger." />
         </service>
+
+        <!-- Zero-notification charging trigger via Android JobScheduler -->
+        <service
+            android:name=".service.ChargingTriggerJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Notification & active media session listener for AOD -->
         <service

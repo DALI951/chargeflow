@@ -84,6 +84,7 @@ import com.dali951.chargeflow.data.update.UpdateCheckResult
 import com.dali951.chargeflow.data.update.UpdateInfo
 import com.dali951.chargeflow.service.BatteryMonitorService
 import com.dali951.chargeflow.service.ChargeFlowNotificationListener
+import com.dali951.chargeflow.service.ChargingTriggerJobService
 import com.dali951.chargeflow.ui.aod.ChargingActivity
 import com.dali951.chargeflow.ui.components.AboutDialog
 import com.dali951.chargeflow.ui.components.CfTopBar
@@ -231,7 +232,7 @@ private fun ChargeFlowRoot(app: ChargeFlowApp) {
         }
     }
 
-    // Start foreground monitoring service automatically on launch ONLY after DataStore loads
+    // Sync background service vs zero-notification mode ONLY after DataStore loads
     LaunchedEffect(Unit) {
         val loaded = app.prefsRepo.awaitPreferences()
         if (loaded.monitoringEnabled) {
@@ -241,6 +242,10 @@ private fun ChargeFlowRoot(app: ChargeFlowApp) {
                 notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
             BatteryMonitorService.start(context)
+        } else {
+            // Stop any legacy persistent foreground service so there is no stuck notification
+            BatteryMonitorService.stop(context)
+            ChargingTriggerJobService.schedule(context)
         }
     }
 
@@ -250,7 +255,7 @@ private fun ChargeFlowRoot(app: ChargeFlowApp) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 scope.launch(Dispatchers.IO) {
-                    app.readCurrentSnapshot()
+                    app.telemetryRecorder.sampleAndRecord()
                 }
             }
         }
@@ -258,12 +263,12 @@ private fun ChargeFlowRoot(app: ChargeFlowApp) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Keep live UI fresh even if background monitoring is temporarily paused
+    // Record live samples, sessions, health, and widgets in-app whenever 24/7 service is off
     LaunchedEffect(isServiceRunning) {
         if (!isServiceRunning) {
             while (true) {
                 withContext(Dispatchers.IO) {
-                    app.readCurrentSnapshot()
+                    app.telemetryRecorder.sampleAndRecord()
                 }
                 delay(1_000L)
             }
@@ -380,8 +385,17 @@ private fun ChargeFlowRoot(app: ChargeFlowApp) {
                         onToggleMonitoring = { enable ->
                             scope.launch {
                                 app.prefsRepo.setMonitoringEnabled(enable)
-                                if (enable) BatteryMonitorService.start(context)
-                                else BatteryMonitorService.stop(context)
+                                if (enable) {
+                                    if (Build.VERSION.SDK_INT >= 33 &&
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                    ) {
+                                        notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                    BatteryMonitorService.start(context)
+                                } else {
+                                    BatteryMonitorService.stop(context)
+                                    ChargingTriggerJobService.schedule(context)
+                                }
                             }
                         },
                         onOpenMetricDetail = { type -> navController.navigate("${Routes.METRIC_PREFIX}${type.name}") },

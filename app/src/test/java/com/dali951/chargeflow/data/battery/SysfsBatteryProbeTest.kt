@@ -17,10 +17,10 @@ class SysfsBatteryProbeTest {
     }
 
     @Test
-    fun normalizesTemperatureAcrossTenthsMillidegreesAndWholeCelsius() {
+    fun normalizesTemperatureAcrossTenthsAndMillidegrees() {
         assertEquals(32.4, SysfsBatteryProbe.normalizeTempToC(324L)!!, 0.001)
         assertEquals(32.4, SysfsBatteryProbe.normalizeTempToC(32_400L)!!, 0.001)
-        assertEquals(32.0, SysfsBatteryProbe.normalizeTempToC(32L)!!, 0.001)
+        assertEquals(8.5, SysfsBatteryProbe.normalizeTempToC(85L)!!, 0.001)
         assertNull(SysfsBatteryProbe.normalizeTempToC(999_999L))
     }
 

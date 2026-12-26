@@ -527,25 +527,29 @@ private fun MonitoringBannerCard(
                 modifier = Modifier
                     .size(10.dp)
                     .clip(CircleShape)
-                    .background(if (active) colors.primary.copy(alpha = alpha) else colors.onSurfaceMuted),
+                    .background(colors.primary.copy(alpha = alpha)),
             )
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (active) stringResource(R.string.monitoring_active) else stringResource(R.string.monitoring_paused),
+                    text = if (active) "24/7 Background Active" else "Live Monitoring Active",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = colors.onSurface,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = stringResource(R.string.monitoring_subtitle),
+                    text = if (active) {
+                        "Continuous background logging · Swipe notification to hide"
+                    } else {
+                        "No persistent notification · Plug-in AOD & live stats active"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceMuted,
                 )
             }
             Spacer(Modifier.width(10.dp))
             Text(
-                text = if (active) stringResource(R.string.turn_off) else stringResource(R.string.turn_on),
+                text = if (active) stringResource(R.string.turn_off) else "24/7",
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = colors.primary,
                 modifier = Modifier

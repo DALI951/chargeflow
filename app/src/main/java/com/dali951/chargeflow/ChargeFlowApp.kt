@@ -12,6 +12,7 @@ import com.dali951.chargeflow.data.db.ChargeFlowDatabase
 import com.dali951.chargeflow.data.prefs.UserPreferencesRepository
 import com.dali951.chargeflow.data.update.GitHubUpdateRepository
 import com.dali951.chargeflow.data.usage.UsageStatsRepository
+import com.dali951.chargeflow.service.BatteryTelemetryRecorder
 import com.dali951.chargeflow.service.NotificationHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +41,8 @@ class ChargeFlowApp : Application() {
         private set
     lateinit var updateRepo: GitHubUpdateRepository
         private set
+    lateinit var telemetryRecorder: BatteryTelemetryRecorder
+        private set
 
     private val _liveSnapshot = MutableStateFlow(BatterySnapshot())
     val liveSnapshot: StateFlow<BatterySnapshot> = _liveSnapshot.asStateFlow()
@@ -65,6 +68,7 @@ class ChargeFlowApp : Application() {
         capacityResolver = DesignCapacityResolver.fromContext(this)
         usageRepo = UsageStatsRepository(this, database.dao())
         updateRepo = GitHubUpdateRepository(this)
+        telemetryRecorder = BatteryTelemetryRecorder(this)
 
         val model = DesignCapacityResolver.currentModel()
         designCapacity = prefsRepo.preferences

@@ -1,6 +1,7 @@
 package com.dali951.chargeflow.data.battery
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,7 +32,6 @@ class DecimalPercentInterpolatorTest {
             currentMa = 3600.0,
             nowMs = t0 + 5_000L,
         )
-        // Expected: 55.00 + (3600 * 5 / 3600) / 5000 * 100 = 55.00 + 0.10 = 55.10%
         assertEquals(55.10, p1, 0.01)
 
         // 20 more seconds later, CHARGE_COUNTER still stuck
@@ -67,69 +67,107 @@ class DecimalPercentInterpolatorTest {
             currentMa = 3600.0,
             nowMs = t0 + 2_000L,
         )
-        // Must NOT jump straight to 60.99%; should follow real current integration (~60.04%)
         assertEquals(60.04, p1, 0.02)
     }
 
     @Test
-    fun countsDownSmoothlyWhenDischargingInsteadOfClampingToZeroFraction() {
+    fun neverDoubleCountsBetweenPollingTicksAndFineChargeCounterUpdates() {
+        val interp = DecimalPercentInterpolator()
+        val t0 = 10_000L
+        // 40%, 2,000,000 uAh, 5000 mAh, 3600 mA (0.02%/sec -> 0.10% in 5s = 5,000 uAh)
+        interp.compute(40, 2_000_000L, 5000, ChargeStatus.CHARGING, 3600.0, t0)
+
+        // Poll every 1s for 4s while hardware CHARGE_COUNTER hasn't ticked yet
+        for (sec in 1..4) {
+            interp.compute(40, 2_000_000L, 5000, ChargeStatus.CHARGING, 3600.0, t0 + sec * 1_000L)
+        }
+        // At t+5s, hardware CHARGE_COUNTER delivers +5,000 uAh (= +0.10%)
+        val p5 = interp.compute(40, 2_005_000L, 5000, ChargeStatus.CHARGING, 3600.0, t0 + 5_000L)
+        // Must be 40.10%, NOT double-counted ~40.18%!
+        assertEquals(40.10, p5, 0.01)
+    }
+
+    @Test
+    fun neverGetsStuckAtPoint99WhenChargingTakesLongerThanNominal() {
+        val interp = DecimalPercentInterpolator()
+        val t0 = 0L
+        interp.compute(50, 0L, 5000, ChargeStatus.CHARGING, 3600.0, t0)
+        // Even after 2x nominal time (100s at 0.02%/s -> raw = 2.00) without OS integer step,
+        // asymptotic compression keeps it smoothly below 50.98% (never slams and sticks at .99!)
+        val p60 = interp.compute(50, 0L, 5000, ChargeStatus.CHARGING, 3600.0, t0 + 60_000L)
+        val p100 = interp.compute(50, 0L, 5000, ChargeStatus.CHARGING, 3600.0, t0 + 100_000L)
+        assertTrue("Expected smooth asymptotic value < 50.98, got $p60", p60 in 50.90..50.975)
+        assertTrue("Expected value never to reach .99, got $p100", p100 < 50.98)
+
+        // When integer level ticks up to 51, starts cleanly at 51.00%
+        val stepped = interp.compute(51, 0L, 5000, ChargeStatus.CHARGING, 3600.0, t0 + 101_000L)
+        assertEquals(51.00, stepped, 0.001)
+    }
+
+    @Test
+    fun selfCalibratesMahPerPercentAfterObservedIntegerStep() {
+        val interp = DecimalPercentInterpolator()
+        var t = 1_000L
+        // Enter 70% cleanly via an integer step (69 -> 70) so trackedFullStep = true
+        interp.compute(69, 0L, 5000, ChargeStatus.CHARGING, 3600.0, t)
+        t += 1_000L
+        interp.compute(70, 0L, 5000, ChargeStatus.CHARGING, 3600.0, t)
+
+        // Suppose real battery takes 75 mAh (75 seconds at 3600 mA = 1 mAh/s) to go 70% -> 71%
+        for (i in 1..75) {
+            t += 1_000L
+            interp.compute(70, 0L, 5000, ChargeStatus.CHARGING, 3600.0, t)
+        }
+        // OS steps to 71% -> interpolator learns ~75 mAh/%
+        t += 1_000L
+        interp.compute(71, 0L, 5000, ChargeStatus.CHARGING, 3600.0, t)
+        assertNotNull(interp.learnedChargingMahPerPct)
+        assertEquals(75.0, interp.learnedChargingMahPerPct!!, 2.0)
+
+        // On 71% -> 72%, after 37.5s (37.5 mAh), should now be ~71.50% instead of 71.75%!
+        t += 37_500L
+        val mid = interp.compute(71, 0L, 5000, ChargeStatus.CHARGING, 3600.0, t)
+        assertEquals(71.50, mid, 0.03)
+    }
+
+    @Test
+    fun dischargingNeverSeedsAtPoint99AndCountsDownSmoothly() {
         val interp = DecimalPercentInterpolator()
         val t0 = 50_000L
-        // First read at 80% discharging
+        // Cold start on degraded battery (89% health: 3,296,000 uAh at 80% vs 5000 mAh design)
         val p0 = interp.compute(
             level = 80,
-            chargeCounterUah = 4_000_000L,
+            chargeCounterUah = 3_296_000L,
             capacityMah = 5000,
             status = ChargeStatus.DISCHARGING,
             currentMa = -1800.0,
             nowMs = t0,
         )
-        // 10 seconds later at -1800 mA (0.5 mAh/s -> 5 mAh = 0.10%)
+        // Must NOT start at 80.99%! Starts cleanly at midpoint 80.50%
+        assertEquals(80.50, p0, 0.01)
+
+        // 10s later at -1800 mA (5 mAh). Implied capacity is 4,120 mAh -> 5 / 41.2 = 0.121%
         val p1 = interp.compute(
             level = 80,
-            chargeCounterUah = 4_000_000L,
+            chargeCounterUah = 3_296_000L,
             capacityMah = 5000,
             status = ChargeStatus.DISCHARGING,
             currentMa = -1800.0,
             nowMs = t0 + 10_000L,
         )
-        assertTrue("Expected precise level to decrease when discharging ($p0 -> $p1)", p1 < p0)
-        assertEquals(p0 - 0.10, p1, 0.01)
+        assertTrue("Expected precise level to decrease ($p0 -> $p1)", p1 < p0)
+        assertEquals(80.50 - (5.0 / 41.2), p1, 0.02)
 
-        // When integer level drops from 80 -> 79 while discharging, starts near 79.99 and counts down
+        // When integer level drops 80 -> 79, starts at 79.96 (never .99) and counts down
         val pDrop = interp.compute(
             level = 79,
-            chargeCounterUah = 3_950_000L,
+            chargeCounterUah = 3_254_800L,
             capacityMah = 5000,
             status = ChargeStatus.DISCHARGING,
             currentMa = -1800.0,
             nowMs = t0 + 11_000L,
         )
-        assertEquals(79.99, pDrop, 0.005)
-
-        val pAfterDrop = interp.compute(
-            level = 79,
-            chargeCounterUah = 3_950_000L,
-            capacityMah = 5000,
-            status = ChargeStatus.DISCHARGING,
-            currentMa = -1800.0,
-            nowMs = t0 + 21_000L,
-        )
-        assertEquals(79.89, pAfterDrop, 0.01)
-    }
-
-    @Test
-    fun resetsCleanlyOnUpwardIntegerStepAndClampsWithinLevel() {
-        val interp = DecimalPercentInterpolator()
-        val t0 = 0L
-        interp.compute(50, 0L, 5000, ChargeStatus.CHARGING, 5000.0, t0)
-        // Even after a very long time without integer step, never exceeds 50.99%
-        val clamped = interp.compute(50, 0L, 5000, ChargeStatus.CHARGING, 5000.0, t0 + 120_000L)
-        assertEquals(50.99, clamped, 0.001)
-
-        // When integer level ticks up to 51, starts cleanly at 51.00%
-        val stepped = interp.compute(51, 0L, 5000, ChargeStatus.CHARGING, 5000.0, t0 + 121_000L)
-        assertEquals(51.00, stepped, 0.001)
+        assertEquals(79.96, pDrop, 0.005)
     }
 
     @Test

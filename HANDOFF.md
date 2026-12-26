@@ -1,22 +1,20 @@
 # HANDOFF.md — ChargeFlow
 
-Last updated: 2026-12-21
+Last updated: 2026-12-26
 
 ## Status
-**v1.0.3 releasing.** Replaced all remaining preset/mock values on Design screen with live battery telemetry, added real-time kernel sysfs battery probing with `BatteryManager` fallbacks, hardened amperage scale/polarity detection, and wired instant refresh on screen wake and app resume.
+**v1.0.4 releasing.** Eliminated stuck persistent notification via zero-notification default mode + `JobScheduler` charging trigger + swipe-dismissible `IMPORTANCE_MIN` 24/7 mode, rebuilt `DecimalPercentInterpolator` with self-calibration / zero double-counting / smooth asymptotic boundaries (never freezes at `.99%`), and fixed `OemCurrentNormalizer` scale-poisoning & `SysfsBatteryProbe` cross-checks.
 
 ## Done
-- Replaced all hardcoded preset values in `DesignScreen` (`33.9°C`, `4.102 V`, `1h 12m`, `78.56%`, `18m` duration) with real live `snapshot` and `activeSession` telemetry.
-- Added `SysfsBatteryProbe` to read uncached hardware `voltage_now`, `temp`, `current_now`, `charge_counter`, and `charge_full` when permitted by SELinux, with seamless `BatteryManager` / `ACTION_BATTERY_CHANGED` fallbacks.
-- Fixed `BatteryReader` to check both `getLongProperty` and `getIntProperty` for `BATTERY_PROPERTY_CHARGE_COUNTER` and resolve dual-cell voltage using the current read's `rawVoltageMv`.
-- Hardened `OemCurrentNormalizer` to avoid false `MILLI_AMPS` locks on tiny µA trickle readings and apply learned inverted kernel polarity in `FULL` / `NOT_CHARGING` states.
-- Wired `ACTION_SCREEN_ON` in `BatteryMonitorService` and `ON_RESUME` refresh in `MainActivity` so waking or reopening the app always displays fresh telemetry immediately.
+- **Zero stuck notification by default**: extracted `BatteryTelemetryRecorder` so live charts, sessions, health, alerts, and widgets record in-app without a foreground service; added `ChargingTriggerJobService` (`JobScheduler` `setRequiresCharging(true)`) so plug-in AOD works with zero notification; migrated monitoring notification to silent `IMPORTANCE_MIN` (`chargeflow_monitoring_v2`) with `setOngoing(false)` and `deleteIntent` so even opt-in 24/7 mode can be swiped away permanently.
+- **Self-calibrating decimal percentage (`DecimalPercentInterpolator`)**: fixed `CHARGE_COUNTER` + Coulomb double-counting, used real fuel-gauge implied capacity for degraded cells, self-calibrated `mAh/%` on every observed integer step (charging & discharging separately), removed `.99` cold-start seed, persisted calibration across launches, and added $C^1$ asymptotic compression above `0.80` / below `0.20` so percentage never races ahead and freezes at `.99%`.
+- **Accurate hardware current, voltage & temp**: isolated `CURRENT_NOW` / `CURRENT_AVERAGE` / `sysfs` scale detectors with 3-tick bidirectional self-healing, trusted discharge-proven polarity for weak-charger net drain, queried Health HAL `BATTERY_PROPERTY_CAPACITY` & `BATTERY_PROPERTY_STATUS` directly, removed `bms` sysfs probe, and added `±500 mV` / `±15°C` sanity cross-checks against `ACTION_BATTERY_CHANGED`.
 
 ## In progress
-Verifying unit tests, signed release build, and GitHub Actions `v1.0.3` release.
+Verifying unit tests, signed release build, and GitHub Actions `v1.0.4` release.
 
 ## Next step
-Verify `v1.0.3` GitHub Release has attached `ChargeFlow-v1.0.3.apk` and `.sha256` checksum, and confirm real-time readings on device.
+Verify `v1.0.4` GitHub Release has attached `ChargeFlow-v1.0.4.apk` and `.sha256` checksum.
 
 ## Blocked
 None.

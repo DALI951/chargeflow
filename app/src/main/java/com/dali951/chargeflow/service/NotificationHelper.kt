@@ -17,7 +17,8 @@ import com.dali951.chargeflow.data.prefs.UserPreferences
 
 object NotificationHelper {
 
-    const val CHANNEL_MONITORING = "chargeflow_monitoring"
+    const val CHANNEL_MONITORING = "chargeflow_monitoring_v2"
+    private const val LEGACY_CHANNEL_MONITORING = "chargeflow_monitoring"
     const val CHANNEL_ALERTS = "chargeflow_alerts"
 
     const val NOTIF_ID_MONITORING = 1001
@@ -28,16 +29,19 @@ object NotificationHelper {
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
+        // Remove legacy IMPORTANCE_LOW channel so upgrading users immediately get silent IMPORTANCE_MIN
+        runCatching { nm.deleteNotificationChannel(LEGACY_CHANNEL_MONITORING) }
+
         val monitorChannel = NotificationChannel(
             CHANNEL_MONITORING,
             context.getString(R.string.notif_channel_monitoring),
-            NotificationManager.IMPORTANCE_LOW,
+            NotificationManager.IMPORTANCE_MIN,
         ).apply {
             description = context.getString(R.string.notif_channel_monitoring_desc)
             setShowBadge(false)
             enableLights(false)
             enableVibration(false)
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            lockscreenVisibility = Notification.VISIBILITY_SECRET
         }
 
         val alertChannel = NotificationChannel(
@@ -102,17 +106,27 @@ object NotificationHelper {
             NotificationCompat.VISIBILITY_SECRET
         }
 
+        val dismissPi = PendingIntent.getBroadcast(
+            context,
+            NOTIF_ID_MONITORING + 5,
+            Intent(BatteryMonitorService.ACTION_NOTIF_DISMISSED).setPackage(context.packageName),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
         return NotificationCompat.Builder(context, CHANNEL_MONITORING)
             .setSmallIcon(R.drawable.ic_stat_chargeflow)
             .setContentTitle(title)
             .setContentText(body)
             .setContentIntent(pi)
-            .setOngoing(true)
+            .setDeleteIntent(dismissPi)
+            .setOngoing(false)
+            .setAutoCancel(false)
             .setOnlyAlertOnce(true)
             .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
             .setVisibility(visibility)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_DEFERRED)
             .build()
     }
 

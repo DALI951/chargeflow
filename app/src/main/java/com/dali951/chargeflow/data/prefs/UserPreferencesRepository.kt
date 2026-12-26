@@ -35,7 +35,7 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun awaitPreferences(): UserPreferences = mappedFlow.first()
 
     private fun mapPreferences(p: Preferences): UserPreferences = UserPreferences(
-                monitoringEnabled = p[Keys.MONITORING] ?: true,
+                monitoringEnabled = p[Keys.PERSISTENT_BG_MONITORING] ?: false,
                 aodActivation = enumOrDefault(p[Keys.AOD_ACTIVATION], AodActivationMode.ALWAYS_WHEN_CHARGING),
                 clockStyle = enumOrDefault(p[Keys.CLOCK_STYLE], ClockStyle.HEAVY_SLAB),
                 speedometerStyle = enumOrDefault(p[Keys.SPEEDOMETER_STYLE], SpeedometerStyle.THICK_ARC_OPEN),
@@ -93,12 +93,12 @@ class UserPreferencesRepository(private val context: Context) {
                     NotifMetric.TEMPERATURE,
                     NotifMetric.VOLTAGE,
                 ),
-                showNotifOnLockScreen = p[Keys.SHOW_NOTIF_LOCK] ?: true,
+                showNotifOnLockScreen = p[Keys.SHOW_NOTIF_LOCK] ?: false,
                 autoCheckUpdates = p[Keys.AUTO_UPDATE] ?: true,
                 lastUpdateCheckMs = p[Keys.LAST_UPDATE_CHECK] ?: 0L,
             )
 
-    suspend fun setMonitoringEnabled(enabled: Boolean) = edit { it[Keys.MONITORING] = enabled }
+    suspend fun setMonitoringEnabled(enabled: Boolean) = edit { it[Keys.PERSISTENT_BG_MONITORING] = enabled }
     suspend fun setAodActivation(mode: AodActivationMode) = edit { it[Keys.AOD_ACTIVATION] = mode.name }
     suspend fun setClockStyle(style: ClockStyle) = edit { it[Keys.CLOCK_STYLE] = style.name }
     suspend fun setSpeedometerStyle(style: SpeedometerStyle) = edit { it[Keys.SPEEDOMETER_STYLE] = style.name }
@@ -166,7 +166,7 @@ class UserPreferencesRepository(private val context: Context) {
         raw?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: default
 
     private object Keys {
-        val MONITORING = booleanPreferencesKey("monitoring_enabled")
+        val PERSISTENT_BG_MONITORING = booleanPreferencesKey("persistent_bg_monitoring")
         val AOD_ACTIVATION = stringPreferencesKey("aod_activation")
         val CLOCK_STYLE = stringPreferencesKey("clock_style")
         val SPEEDOMETER_STYLE = stringPreferencesKey("speedometer_style")

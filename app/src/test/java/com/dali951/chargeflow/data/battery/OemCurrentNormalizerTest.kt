@@ -103,6 +103,44 @@ class OemCurrentNormalizerTest {
     }
 
     @Test
+    fun currentAvgMicroAmpsDoesNotPoisonCurrentNowMilliAmps() {
+        val norm = OemCurrentNormalizer()
+        // CURRENT_NOW is in mA (-1319 mA) while CURRENT_AVERAGE is in uA (-1,319,000 uA)
+        val result = norm.normalize(
+            rawCurrentNow = -1319,
+            rawCurrentAvg = -1_319_000,
+            status = ChargeStatus.DISCHARGING,
+        )
+        assertEquals(-1319.0, result, 0.01)
+        assertEquals(OemCurrentNormalizer.UnitScale.MILLI_AMPS, norm.detectedScale)
+    }
+
+    @Test
+    fun selfHealsFromGlitchMicroAmpLockBackToMilliAmps() {
+        val norm = OemCurrentNormalizer()
+        // Single glitch spike locks MICRO_AMPS
+        norm.normalize(rawCurrentNow = 99_999, status = ChargeStatus.CHARGING)
+        assertEquals(OemCurrentNormalizer.UnitScale.MICRO_AMPS, norm.detectedScale)
+
+        // 3 consecutive real Samsung mA readings self-heal back to MILLI_AMPS
+        norm.normalize(rawCurrentNow = 2400, status = ChargeStatus.CHARGING)
+        norm.normalize(rawCurrentNow = 2450, status = ChargeStatus.CHARGING)
+        val healed = norm.normalize(rawCurrentNow = 2500, status = ChargeStatus.CHARGING)
+        assertEquals(2500.0, healed, 0.01)
+        assertEquals(OemCurrentNormalizer.UnitScale.MILLI_AMPS, norm.detectedScale)
+    }
+
+    @Test
+    fun learnedStandardPolarityPreservesNegativeWeakChargerDrainWithoutChargeCounterDelta() {
+        val norm = OemCurrentNormalizer()
+        // Discharging proves standard polarity (negative = drain)
+        assertEquals(-1200.0, norm.normalize(-1200, status = ChargeStatus.DISCHARGING), 0.01)
+        // Plugged into weak USB port while gaming: battery still drains (-350 mA), CC delta is 0 on Samsung
+        val netDrain = norm.normalize(-350, status = ChargeStatus.CHARGING, chargeCounterDeltaUah = 0L)
+        assertEquals(-350.0, netDrain, 0.01)
+    }
+
+    @Test
     fun dualCellVoltageDoublesSingleCellOnly() {
         val doubled = DualCellVoltage.resolve(4150, dualCellEnabled = true)
         assertEquals(8300, doubled.displayVoltageMv)
